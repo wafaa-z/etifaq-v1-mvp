@@ -671,7 +671,7 @@ def main():
     currency = c3.selectbox("العملة الافتراضية", CURRENCIES)
 
     if st.button("حلّل الاتفاق", type="primary"):
-        raw = read_upload(up) if up else pasted
+                raw = pasted
         if not raw.strip():
             st.error("ارفع ملف المحادثة أو الصق نصها.")
         elif not freelancer.strip() or not client.strip():
