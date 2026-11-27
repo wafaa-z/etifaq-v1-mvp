@@ -153,7 +153,7 @@ def get_secret(name: str) -> str:
 
 def discover_groq(k: str) -> list:
     try:
-        url = "htt" + "ps://[api.groq.com/openai/v1/models](https://api.groq.com/openai/v1/models)"
+        url = "[https://api.groq.com/openai/v1/models](https://api.groq.com/openai/v1/models)"
         r = requests.get(url, headers={"Authorization": f"Bearer {ascii_only(k)}"}, timeout=15)
         if r.status_code != 200:
             return []
@@ -167,7 +167,7 @@ def discover_groq(k: str) -> list:
 
 def discover_gem(k: str) -> list:
     try:
-        url = "htt" + "ps://[generativelanguage.googleapis.com/v1beta/models](https://generativelanguage.googleapis.com/v1beta/models)"
+        url = "[https://generativelanguage.googleapis.com/v1beta/models](https://generativelanguage.googleapis.com/v1beta/models)"
         r = requests.get(url, headers={"x-goog-api-key": ascii_only(k)}, timeout=15)
         if r.status_code != 200:
             return []
@@ -186,7 +186,7 @@ def discover_gem(k: str) -> list:
 
 
 def call_groq(system: str, user: str, key: str, errors: list) -> str:
-    url = "htt" + "ps://[api.groq.com/openai/v1/chat/completions](https://api.groq.com/openai/v1/chat/completions)"
+    url = "[https://api.groq.com/openai/v1/chat/completions](https://api.groq.com/openai/v1/chat/completions)"
     models = discover_groq(key) or GROQ_MODELS
     for model in models[:5]:
         try:
@@ -220,7 +220,7 @@ def call_gemini_single(system: str, user: str, key: str, errors: list) -> str:
     models = list(dict.fromkeys(base + discover_gem(key)))
     use_th = True
     for model in models[:5]:
-        url = ("htt" + "ps://[generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/){model}:generateContent").format(model=model)
+        url = f"[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/){model}:generateContent"
         for attempt in range(2):
             cfg = {"temperature": 0, "responseMimeType": "application/json", "maxOutputTokens": 1200}
             if use_th:
@@ -366,19 +366,16 @@ def postprocess(d: dict, msgs, default_currency: str) -> dict:
         status = "لا يوجد اتفاق"
 
     refusal_words = ("مش هستلم", "شوف غيري", "مرفوض", "رفض", "مش هكمل", "صرفنا نظر")
-    refusal_msg = None
-    for m in reversed(msgs):
-        if not m["media"] and any(w in m["norm"] for w in refusal_words):
-            refusal_msg = m
-            break
-
     evidence, history = [], []
     if status != "لا يوجد اتفاق":
         main = find_quote(d.get("quote"), msgs, to_int(d.get("quote_id")))
-        if refusal_msg and (not main or any(w in main["norm"] for w in refusal_words)):
-            main = refusal_msg
-            status = "مرفوض"
-        elif not main:
+        if not main:
+            for m in reversed(msgs):
+                if not m["media"] and any(w in m["norm"] for w in refusal_words):
+                    main = m
+                    status = "مرفوض"
+                    break
+        if not main:
             for m in reversed(msgs):
                 if not m["media"] and any(w in m["norm"] for w in ("اتفقنا", "خلاص تم", "موافق", "تم", "تمام")):
                     main = m
