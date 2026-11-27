@@ -393,7 +393,7 @@ def postprocess(d: dict, msgs, default_currency: str) -> dict:
     evidence, history = [], []
     if status != "لا يوجد اتفاق":
         main = find_quote(d.get("quote"), msgs, to_int(d.get("quote_id")))
-                if status == "مرفوض":
+        if status == "مرفوض":
             main = next((m for m in reversed(msgs) if not m["media"] and has_phrase(m["norm"], REJECTION)), None) or main or last
         if not main:
             if status == "مرفوض":
