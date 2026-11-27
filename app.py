@@ -23,7 +23,7 @@ MEDIA = re.compile(
     re.I,
 )
 MEDIA_LABEL = "[وسائط مستبعدة — قد تكون رسالة صوتية]"
-STATUSES = {"مؤكد", "غير مؤكد", "غير واضح", "لا يوجد اتفاق"}
+STATUSES = {"مؤكد", "مرفوض", "غير مؤكد", "غير واضح", "لا يوجد اتفاق"}
 CURRENCIES = ["تلقائي من المحادثة", "جنيه مصري", "ريال سعودي", "ريال يمني", "درهم إماراتي", "دولار"]
 FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"]
 GROQ_MODELS = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
@@ -38,10 +38,11 @@ SYSTEM = """الدور: أنت خبير معالجة اللغات الطبيعي
 1. استخرج الاتفاق النهائي بدقة: السعر، العملة، المواصفات، الموعد، وحالة التأكيد.
 2. حلّل اللهجة المستخدمة (مثلاً: يمنية، مصرية، خليجية، أو مختلطة) واستخرج مصطلحات «مكس اللغة» (Code-Switching) مع معناها التجاري في سياق التفاوض.
 3. اربط الأدلة الحرفية بأرقام رسائلها:
-   - إذا كانت رسالة الموافقة الختامية مختصرة بدون رقم (مثل: «خلاص تم» أو «ماشي اتفقنا» أو «تمام أوك» أو «Perfect, deal!») بعد رسالة عرضت السعر، فالحالة «مؤكد»، وتضع رسالة الموافقة في quote ورسالة السعر في price_quote.
+  - إذا كانت رسالة الموافقة الختامية مختصرة بدون رقم (مثل: «خلاص تم» أو «ماشي اتفقنا» أو «تمام أوك» أو «Perfect, deal!») بعد رسالة عرضت السعر، فالحالة «مؤكد»، وتضع رسالة الموافقة في quote ورسالة السعر في price_quote.
 
 القيود:
 - لا تخترع معلومة، وتجاهل العروض المرفوضة أو المتجاوَزة.
+- إن رفض أحد الطرفين العرض أو أعلن عدم استلام/إتمام العمل (مثل: «مش هستلم العمل»، «شوف غيري»، «مرفوض»، «صرفنا نظر»): status = «مرفوض».
 - إن تعارض السعر ولم يُحسم، أو اعتمد الاتفاق على رسالة وسائط أو صوتية مستبعدة: status = «غير واضح».
 - إن غاب الموعد اكتب «لم يُذكر»، وكذلك المواصفات.
 - إن وردت عبارات تردد أو تعليق في اللهجة مثل «إن شاء الله»، «هشوف»، «بشوف»، «يمكن»، «ربنا يسهل»، «لو فضيت»: status = «غير مؤكد».
@@ -53,11 +54,11 @@ final_price: رقم بالإنجليزية فقط مثل "650" أو «غير و�
 currency: العملة كما وردت في المحادثة (جنيه، ريال، دولار...) أو "" إن لم تُذكر.
 specs: المواصفات المتفق عليها بالعربية الواضحة مع الحفاظ على المصطلحات الفنية المهمة.
 deadline: الموعد كما ورد أو «لم يُذكر» أو «غير واضح».
-status: واحدة فقط من: مؤكد، غير مؤكد، غير واضح، لا يوجد اتفاق.
+status: واحدة فقط من: مؤكد، مرفوض، غير مؤكد، غير واضح، لا يوجد اتفاق.
 dialect: اللهجة أو اللهجات المكتشفة في المحادثة (مثل: "يمنية مع مفردات مصرية" أو "مصرية وإنجليزية").
 code_switching: قائمة من الكائنات {"term": "الكلمة كما وردت", "meaning": "معناها في سياق الاتفاق"} لأبرز كلمات مكس اللغة (الإنجليزية أو المعرّبة) في المحادثة (حتى 6 مصطلحات)، أو [] إن لم توجد.
 dialect_note: جملة قصيرة تشرح دلالة ألفاظ الالتزام أو التفاوض في اللهجة (مثلاً: عبارة «خلاص تم» تفيد القبول النهائي القاطع، و«خليها ايزي» تفيد طلب تخفيض السعر).
-quote: الجملة الحاسمة للموافقة منسوخة حرفياً من رسالة واحدة (بدون اسم المرسل). quote_id: رقم تلك الرسالة.
+quote: الجملة الحاسمة للموافقة أو الرفض منسوخة حرفياً من رسالة واحدة (بدون اسم المرسل). quote_id: رقم تلك الرسالة.
 price_quote: الجملة الحرفية التي ذُكر فيها السعر النهائي رقماً (مهم جداً إذا كانت quote لا تحتوي على الرقم). price_id: رقم تلك الرسالة (أو 0).
 deadline_quote: الجملة الحرفية للموعد إن كانت في رسالة مختلفة عن quote، وإلا "". deadline_id: رقم تلك الرسالة (أو 0).
 price_history: قائمة {"price": "...", "id": رقم الرسالة} لكل الأسعار المطروحة/المقبولة بترتيبها الزمني."""
@@ -357,16 +358,28 @@ def postprocess(d: dict, msgs, default_currency: str) -> dict:
     if price in none and deadline in none and specs in none:
         status = "لا يوجد اتفاق"
 
+    refusal_words = ("مش هستلم", "شوف غيري", "مرفوض", "رفض", "مش هكمل", "صرفنا نظر")
+    refusal_msg = None
+    for m in reversed(msgs):
+        if not m["media"] and any(w in m["norm"] for w in refusal_words):
+            refusal_msg = m
+            break
+
     evidence, history = [], []
     if status != "لا يوجد اتفاق":
         main = find_quote(d.get("quote"), msgs, to_int(d.get("quote_id")))
-        if not main:
+        if refusal_msg and (not main or any(w in main["norm"] for w in refusal_words)):
+            main = refusal_msg
+            status = "مرفوض"
+        elif not main:
             for m in reversed(msgs):
                 if not m["media"] and any(w in m["norm"] for w in ("اتفقنا", "خلاص تم", "موافق", "تم", "تمام")):
                     main = m
                     break
         if main:
             evidence.append(("الجملة الحاسمة", main))
+            if any(w in main["norm"] for w in refusal_words):
+                status = "مرفوض"
         else:
             warnings.append("الاقتباس الذي أرجعه النموذج لم يُطابق نص المحادثة حرفياً، فلم نعرضه كدليل واعتبرنا الاتفاق «غير واضح».")
             status = "غير واضح"
@@ -394,13 +407,13 @@ def postprocess(d: dict, msgs, default_currency: str) -> dict:
                 history.append({"price": hp, "msg": msg})
 
         pool = [m["text"] for _, m in evidence] + [h["msg"]["text"] for h in history]
-        if re.search(r"\d", price) and not price_in(price, pool):
+        if status != "مرفوض" and re.search(r"\d", price) and not price_in(price, pool):
             warnings.append(f"السعر {price} لم يظهر كرقم في الرسائل المذكورة، لذلك اعتبرناه «غير واضح». راجعه يدوياً.")
             status = "غير واضح"
 
         if status == "غير واضح" and main and re.search(r"\d", price):
             warnings = [w for w in warnings if "لم يُطابق نص المحادثة حرفياً" not in w]
-            status = "مؤكد"
+            status = "مرفوض" if any(w in main["norm"] for w in refusal_words) else "مؤكد"
 
     media_n = sum(1 for m in msgs if m["media"])
     if media_n:
@@ -500,7 +513,7 @@ def render(res, freelancer, client):
     if res["status"] == "لا يوجد اتفاق":
         st.warning("لم نجد اتفاقاً في هذه المحادثة.")
     else:
-        icon = {"مؤكد": "✅", "غير مؤكد": "⚠️", "غير واضح": "❓"}[res["status"]]
+        icon = {"مؤكد": "✅", "مرفوض": "❌", "غير مؤكد": "⚠️", "غير واضح": "❓"}[res["status"]]
         with st.container(border=True):
             a, b = st.columns(2)
             a.markdown(f"**السعر النهائي**  \n### {res['price_label']}")
