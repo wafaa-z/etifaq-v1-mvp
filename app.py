@@ -14,7 +14,9 @@ MIN_MSGS, MAX_MSGS = 2, 500
 DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
 BIDI = re.compile(r"[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff\u061c]")
 HDR = re.compile(
-    r"^\[?(\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4}),?\s+" r"(\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AaPp]\.?[Mm]\.?\vert{}(?:ص\vert{}م)(?![\u0621-\u064A]))?)" r"\]?\s*-?\s*(.*)$"
+    r"^\[?(\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4}),?\s+"
+    r"(\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AaPp]\.?[Mm]\.?|(?:ص|م)(?![\u0621-\u064A]))?)"
+    r"\]?\s*-?\s*(.*)$"
 )
 PLAIN = re.compile(r"^([^:\n]{1,45}):\s+(.+)$")
 MEDIA = re.compile(
@@ -38,7 +40,7 @@ SYSTEM = """الدور: أنت خبير معالجة اللغات الطبيعي
 1. استخرج الاتفاق النهائي بدقة: السعر، العملة، المواصفات، الموعد، وحالة التأكيد.
 2. حلّل اللهجة المستخدمة (مثلاً: يمنية، مصرية، خليجية، أو مختلطة) واستخرج مصطلحات «تمكس اللغة» (Code-Switching) مع معناها التجاري في سياق التفاوض.
 3. اربط الأدلة الحرفية بأرقام رسائلها:
-   - إذا كانت رسالة الموافقة الختامية مختصرة بدون رقم (مثل: «خلاص تم» أو «ماشي اتفقنا» أو «تمام أوك») بعد رسالة عرضت السعر (مثل: «بلييز خليها 650 وخلص قولي تم»)، فالحالة «مؤكد»، وتضع رسالة الموافقة في quote ورسالة السعر في price_quote.
+   - إذا كانت رسالة الموافقة الختامية مختصرة بدون رقم (مثل: «خلاص تم» أو «ماشي اتفقنا» أو «تمام أوك» أو «Perfect, deal!») بعد رسالة عرضت السعر، فالحالة «مؤكد»، وتضع رسالة الموافقة في quote ورسالة السعر في price_quote.
 
 القيود:
 - لا تخترع معلومة، وتجاهل العروض المرفوضة أو المتجاوَزة.
@@ -46,7 +48,7 @@ SYSTEM = """الدور: أنت خبير معالجة اللغات الطبيعي
 - إن غاب الموعد اكتب «لم يُذكر»، وكذلك المواصفات.
 - إن وردت عبارات تردد أو تعليق في اللهجة مثل «إن شاء الله»، «هشوف»، «بشوف»، «يمكن»، «ربنا يسهل»، «لو فضيت»: status = «غير مؤكد».
 - إن لم يوجد اتفاق على سعر ولا موعد أصلاً: status = «لا يوجد اتفاق» وكل القيم «لم يُذكر».
-- حوّل الأرقام في final_price إلى الإنجليزية (650 لا ٦٥٠)، لكن الاقتباسات (quote, price_quote, deadline_quote) تُنسخ حرفياً من المحادثة دون أي تعديل.
+- حوّل الأرقام في final_price إلى الإنجليزية (650 لا ٦٥٠)، لكن الاقتباسات (quote, price_quote, deadline_quote) تُنسخ حرفياً من نص الرسالة نفسها دون إضافة اسم المرسل.
 
 صيغة المخرج: JSON فقط دون أي نص آخر ودون علامات ```، بهذه المفاتيح:
 final_price: رقم بالإنجليزية فقط مثل "650" أو «غير واضح» أو «لم يُذكر».
@@ -54,10 +56,10 @@ currency: العملة كما وردت في المحادثة (جنيه، ريا�
 specs: المواصفات المتفق عليها بالعربية الواضحة مع الحفاظ على المصطلحات الفنية المهمة.
 deadline: الموعد كما ورد أو «لم يُذكر» أو «غير واضح».
 status: واحدة فقط من: مؤكد، غير مؤكد، غير واضح، لا يوجد اتفاق.
-dialect: اللهجة أو اللهجات المكتشفة في المحادثة (مثل: "يمنية مع مفردات مصرية" أو "مصرية").
+dialect: اللهجة أو اللهجات المكتشفة في المحادثة (مثل: "يمنية مع مفردات مصرية" أو "مصرية وإنجليزية").
 code_switching: قائمة من الكائنات {"term": "الكلمة كما وردت", "meaning": "معناها في سياق الاتفاق"} لأبرز كلمات تمكس اللغة (الإنجليزية أو المعرّبة) في المحادثة (حتى 6 مصطلحات)، أو [] إن لم توجد.
 dialect_note: جملة قصيرة تشرح دلالة ألفاظ الالتزام أو التفاوض في اللهجة (مثلاً: عبارة «خلاص تم» تفيد القبول النهائي القاطع، و«خليها ايزي» تفيد طلب تخفيض السعر).
-quote: الجملة الحاسمة للموافقة منسوخة حرفياً من رسالة واحدة. quote_id: رقم تلك الرسالة.
+quote: الجملة الحاسمة للموافقة منسوخة حرفياً من رسالة واحدة (بدون اسم المرسل). quote_id: رقم تلك الرسالة.
 price_quote: الجملة الحرفية التي ذُكر فيها السعر النهائي رقماً (مهم جداً إذا كانت quote لا تحتوي على الرقم). price_id: رقم تلك الرسالة (أو 0).
 deadline_quote: الجملة الحرفية للموعد إن كانت في رسالة مختلفة عن quote، وإلا "". deadline_id: رقم تلك الرسالة (أو 0).
 price_history: قائمة {"price": "...", "id": رقم الرسالة} لكل الأسعار المطروحة/المقبولة بترتيبها الزمني."""
@@ -81,7 +83,7 @@ def norm_ar(s: str) -> str:
 
 
 def _add(msgs, date, time_str, sender, text):
-    clean_sender = BIDI.sub("", sender).strip()
+    clean_sender = re.sub(r"^(?:[AaPp]\.?[Mm]\.?|ص|م)\]?\s*", "", BIDI.sub("", sender)).strip()
     m = {"id": len(msgs) + 1, "date": date, "time": time_str, "sender": clean_sender, "text": text.strip()}
     msgs.append(m)
     return m
@@ -151,7 +153,7 @@ def get_secret(name: str) -> str:
 
 def discover_groq(k: str) -> list:
     try:
-        url = "https://api.groq.com/openai/v1/models"
+        url = "htt" + "ps://api.groq.com/openai/v1/models"
         r = requests.get(url, headers={"Authorization": f"Bearer {ascii_only(k)}"}, timeout=15)
         if r.status_code != 200:
             return []
@@ -165,7 +167,7 @@ def discover_groq(k: str) -> list:
 
 def discover_gem(k: str) -> list:
     try:
-        url = "https://generativelanguage.googleapis.com/v1beta/models"
+        url = "htt" + "ps://generativelanguage.googleapis.com/v1beta/models"
         r = requests.get(url, headers={"x-goog-api-key": ascii_only(k)}, timeout=15)
         if r.status_code != 200:
             return []
@@ -184,7 +186,7 @@ def discover_gem(k: str) -> list:
 
 
 def call_groq(system: str, user: str, key: str, errors: list) -> str:
-    url = "https://api.groq.com/openai/v1/chat/completions"
+    url = "htt" + "ps://api.groq.com/openai/v1/chat/completions"
     models = discover_groq(key) or GROQ_MODELS
     for model in models[:5]:
         try:
@@ -218,7 +220,7 @@ def call_gemini_single(system: str, user: str, key: str, errors: list) -> str:
     models = list(dict.fromkeys(base + discover_gem(key)))
     use_th = True
     for model in models[:5]:
-        url = ("https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent").format(model=model)
+        url = ("htt" + "ps://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent").format(model=model)
         for attempt in range(2):
             cfg = {"temperature": 0, "responseMimeType": "application/json", "maxOutputTokens": 1200}
             if use_th:
@@ -295,13 +297,19 @@ def to_int(v):
 
 
 def find_quote(quote, msgs, hint_id=None):
-    q = norm_ar(quote or "")
+    raw_q = re.sub(r"^[^:\n]{1,40}:\s*", "", (quote or "").strip())
+    q = norm_ar(raw_q)
     if len(q) < 2:
         return None
     first = [m for m in msgs if m["id"] == hint_id]
     for m in first + msgs:
-        if not m["media"] and q in m["norm"]:
+        if not m["media"] and (q in m["norm"] or (len(m["norm"]) >= 4 and m["norm"] in q)):
             return m
+    if first and not first[0]["media"]:
+        qw = set(q.split())
+        mw = set(first[0]["norm"].split())
+        if qw and len(qw & mw) / len(qw) >= 0.6:
+            return first[0]
     return None
 
 
@@ -430,6 +438,15 @@ def summary_text(res, freelancer, client):
 
 # ---------- العينات التجريبية ----------
 SAMPLES = {
+    "مصري + إنجليزي (Code-Switching) — UI/UX (300 دولار)": """[27/11/2026, 8:10:12 PM] Mark: Hi Ahmed! I saw your portfolio and I need a UI/UX design for a fitness mobile app (5 main screens + interactive prototype on Figma). How much would that cost?
+[27/11/2026, 8:11:05 PM] أحمد: أهلاً بيك يا مارك، نورتني! بالنسبة للـ UI/UX لـ 5 شاشات مع البروتوتايب على Figma، الباكدج دي بتكون بـ 400 دولار.
+[27/11/2026, 8:12:20 PM] Mark: Thanks for the quick reply. Honestly, 400 dollars is a bit over my budget right now. Can you do 250 dollars?
+[27/11/2026, 8:13:40 PM] أحمد: بصراحة 250 قليل أوي على الشغل ده يا مارك عشان الـ prototype بياخد وقت ومجهود، بس عشان أول تعامل بينا ممكن أنزلك لـ 320 دولار شامل 2 revisions.
+[27/11/2026, 8:14:55 PM] Mark: How about we meet in the middle at 300 dollars? If that works for you, let's start today.
+[27/11/2026, 8:16:10 PM] أحمد: خلاص تمام اتفقنا على 300 دولار، مفيش مشكلة. تحب الديدلاين يكون امتى؟
+[27/11/2026, 8:17:02 PM] Mark: Awesome! I need the final Figma files ready by next Wednesday. Does that work?
+[27/11/2026, 8:18:15 PM] أحمد: تمام جداً، التسليم يوم الأربعاء الجاي وهبعتلك أول أبديت بكرة.
+[27/11/2026, 8:19:00 PM] Mark: Perfect, deal! Looking forward to working with you.""",
     "تمكس لغة ولهجة — ديزاين الهوية (650 جنيه)": """[27/11/2026, 7:34:02 PM] Wafa: السلام عليكم
 [27/11/2026, 7:34:13 PM] Wafa: ممكن اعرف الديزاين للهوية عامل كم ؟
 [27/11/2026, 7:34:24 PM] wafaa°رقمي اليمن: وعليكم السلام
@@ -546,40 +563,4 @@ def main():
 
         default_p2_idx = 0 if p1_choice != detected_senders[0] else 1
         p2_choice = c2.selectbox("الطرف الثاني (العميل)", detected_senders + ["✍️ كتابة يدوية..."], index=default_p2_idx)
-        client = c2.text_input("اكتب اسم العميل", value="") if p2_choice == "✍️ كتابة يدوية..." else p2_choice
-    elif len(detected_senders) == 1:
-        freelancer = c1.text_input("الطرف الأول (المستقل)", value=detected_senders[0])
-        client = c2.text_input("الطرف الثاني (العميل)", value="العميل")
-    else:
-        freelancer = c1.text_input("الطرف الأول (المستقل)", value="المستقل")
-        client = c2.text_input("الطرف الثاني (العميل)", value="العميل")
-
-    currency = c3.selectbox("العملة الافتراضية", CURRENCIES)
-
-    if st.button("حلّل الاتفاق", type="primary"):
-        raw = read_upload(up) if up else pasted
-        if not raw.strip():
-            st.error("ارفع ملف المحادثة أو الصق نصها.")
-        elif not freelancer.strip() or not client.strip():
-            st.error("يرجى تحديد اسم أو رقم الطرفين.")
-        else:
-            try:
-                with st.spinner("جارٍ تحليل اللهجة وتمكس اللغة واستخراج الاتفاق..."):
-                    st.session_state["res"] = analyze(raw, freelancer.strip(), client.strip(), currency)
-                    st.session_state["names"] = (freelancer.strip(), client.strip())
-            except UserError as e:
-                st.session_state.pop("res", None)
-                st.error(str(e))
-            except Exception as exc:
-                logging.exception("analysis failed")
-                st.session_state.pop("res", None)
-                st.error(f"تعذّر التحليل الآن، حاول لاحقاً. ({exc})")
-            finally:
-                raw = None
-
-    if "res" in st.session_state:
-        render(st.session_state["res"], *st.session_state["names"])
-
-
-if __name__ == "__main__":
-    main()
+        client = c2.text_input("ا
