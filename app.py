@@ -671,7 +671,7 @@ def main():
     currency = c3.selectbox("العملة الافتراضية", CURRENCIES)
 
     if st.button("حلّل الاتفاق", type="primary"):
-                raw = pasted
+        raw = pasted
         if not raw.strip():
             st.error("ارفع ملف المحادثة أو الصق نصها.")
         elif not freelancer.strip() or not client.strip():
@@ -693,7 +693,6 @@ def main():
 
     if "res" in st.session_state:
         render(st.session_state["res"], *st.session_state["names"])
-
 
 if __name__ == "__main__":
     main()
