@@ -629,7 +629,7 @@ def main():
         st.markdown("واتساب ← المحادثة ← تصدير المحادثة ← **بدون وسائط** ← استخرج ملف `.txt` وارفعيه هنا.")
 
     sample = st.selectbox("جرّبي محادثة تجريبية", ["محادثات تجريبيه تعال جرب"] + list(SAMPLES))
-        up = st.file_uploader("ارفع ملف المحادثة (txt)", type=["txt"])
+    up = st.file_uploader("ارفع ملف المحادثة (txt)", type=["txt"])
 
     # يملأ صندوق النص تلقائياً من الملف المرفوع أو من العينة المختارة
     if up is not None:
