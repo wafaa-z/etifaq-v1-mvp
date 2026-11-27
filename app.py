@@ -14,9 +14,7 @@ MIN_MSGS, MAX_MSGS = 2, 500
 DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
 BIDI = re.compile(r"[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff\u061c]")
 HDR = re.compile(
-    r"^\[?(\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4}),?\s+"
-    r"(\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AaPp]\.?[Mm]\.?|(?:ص|م)(?![\u0621-\u064A]))?)"
-    r"\]?\s*-?\s*(.*)$"
+    r"^\[?(\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4}),?\s+" r"(\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AaPp]\.?[Mm]\.?\vert{}(?:ص\vert{}م)(?![\u0621-\u064A]))?)" r"\]?\s*-?\s*(.*)$"
 )
 PLAIN = re.compile(r"^([^:\n]{1,45}):\s+(.+)$")
 MEDIA = re.compile(
@@ -563,4 +561,40 @@ def main():
 
         default_p2_idx = 0 if p1_choice != detected_senders[0] else 1
         p2_choice = c2.selectbox("الطرف الثاني (العميل)", detected_senders + ["✍️ كتابة يدوية..."], index=default_p2_idx)
-        client = c2.text_input("ا
+        client = c2.text_input("اكتب اسم العميل", value="") if p2_choice == "✍️ كتابة يدوية..." else p2_choice
+    elif len(detected_senders) == 1:
+        freelancer = c1.text_input("الطرف الأول (المستقل)", value=detected_senders[0])
+        client = c2.text_input("الطرف الثاني (العميل)", value="العميل")
+    else:
+        freelancer = c1.text_input("الطرف الأول (المستقل)", value="المستقل")
+        client = c2.text_input("الطرف الثاني (العميل)", value="العميل")
+
+    currency = c3.selectbox("العملة الافتراضية", CURRENCIES)
+
+    if st.button("حلّل الاتفاق", type="primary"):
+        raw = read_upload(up) if up else pasted
+        if not raw.strip():
+            st.error("ارفع ملف المحادثة أو الصق نصها.")
+        elif not freelancer.strip() or not client.strip():
+            st.error("يرجى تحديد اسم أو رقم الطرفين.")
+        else:
+            try:
+                with st.spinner("جارٍ تحليل اللهجة وتمكس اللغة واستخراج الاتفاق..."):
+                    st.session_state["res"] = analyze(raw, freelancer.strip(), client.strip(), currency)
+                    st.session_state["names"] = (freelancer.strip(), client.strip())
+            except UserError as e:
+                st.session_state.pop("res", None)
+                st.error(str(e))
+            except Exception as exc:
+                logging.exception("analysis failed")
+                st.session_state.pop("res", None)
+                st.error(f"تعذّر التحليل الآن، حاول لاحقاً. ({exc})")
+            finally:
+                raw = None
+
+    if "res" in st.session_state:
+        render(st.session_state["res"], *st.session_state["names"])
+
+
+if __name__ == "__main__":
+    main()
