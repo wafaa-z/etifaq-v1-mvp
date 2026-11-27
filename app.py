@@ -535,9 +535,18 @@ def read_upload(up) -> str:
 
 def main():
     st.set_page_config(page_title="اتفاق — موثّق التفاوض العربي", page_icon="🤝")
-    st.markdown(CSS, unsafe_allow_html=True)
-    st.title("🤝 اتفاق")
-    st.caption("ذكاء اصطناعي لفهم اللهجات العربية ومكس اللغة وتوثيق الاتفاقات من محادثات واتساب.")
+    st.markdown(CSS + "<style>[data-testid='stImage'] img {border-radius: 16px;}</style>", unsafe_allow_html=True)
+
+    _, col_logo, _ = st.columns([1, 2.6, 1])
+    with col_logo:
+        st.image("logo.png", use_container_width=True)
+
+    st.markdown(
+        "<p style='text-align:center; color:#555; margin-top:-8px;'>"
+        "يفهم اللهجات العربية وتمكس اللغة (Code-Switching) ويستخرج الأدلة الحرفية تلقائياً"
+        "</p>",
+        unsafe_allow_html=True,
+    )
 
     if not get_secret("GEMINI_API_KEY") and not get_secret("GROQ_API_KEY"):
         with st.expander("🔑 مفتاح API (للتشغيل المحلي بدون Secrets)", expanded=True):
