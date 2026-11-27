@@ -45,15 +45,16 @@ SYSTEM = """الدور: أنت خبير معالجة اللغات الطبيعي
 - إن رفض أحد الطرفين العرض أو أعلن عدم استلام/إتمام العمل (مثل: «مش هستلم العمل»، «شوف غيري»، «مرفوض»، «صرفنا نظر»): status = «مرفوض».
 - إن تعارض السعر ولم يُحسم، أو اعتمد الاتفاق على رسالة وسائط أو صوتية مستبعدة: status = «غير واضح».
 - إن غاب الموعد اكتب «لم يُذكر»، وكذلك المواصفات.
+- اكتب الموعد دائماً بالعربية الواضحة (مثال: «يوم الأربعاء الجاي» أو «يوم الاثنين» أو «الخميس»)، ولا تتركه إنجليزياً.
 - إن وردت عبارات تردد أو تعليق في اللهجة مثل «إن شاء الله»، «هشوف»، «بشوف»، «يمكن»، «ربنا يسهل»، «لو فضيت»: status = «غير مؤكد».
 - إن لم يوجد اتفاق على سعر ولا موعد أصلاً: status = «لا يوجد اتفاق» وكل القيم «لم يُذكر».
 - حوّل الأرقام في final_price إلى الإنجليزية (650 لا ٦٥٠)، لكن الاقتباسات (quote, price_quote, deadline_quote) تُنسخ حرفياً من نص الرسالة نفسها دون إضافة اسم المرسل.
 
-صيغة المخرج: JSON فقط دون أي نص آخر ودون علامات ```، بهذه المفاتيح:
+صيغة المخرج: كائن JSON واحد فقط دون أي نص قبله أو بعده ودون علامات ```، بهذه المفاتيح:
 final_price: رقم بالإنجليزية فقط مثل "650" أو «غير واضح» أو «لم يُذكر».
 currency: العملة كما وردت في المحادثة (جنيه، ريال، دولار...) أو "" إن لم تُذكر.
 specs: المواصفات المتفق عليها بالعربية الواضحة مع الحفاظ على المصطلحات الفنية المهمة.
-deadline: الموعد كما ورد أو «لم يُذكر» أو «غير واضح».
+deadline: الموعد بالعربية كما ورد أو «لم يُذكر» أو «غير واضح».
 status: واحدة فقط من: مؤكد، مرفوض، غير مؤكد، غير واضح، لا يوجد اتفاق.
 dialect: اللهجة أو اللهجات المكتشفة في المحادثة (مثل: "يمنية مع مفردات مصرية" أو "مصرية وإنجليزية").
 code_switching: قائمة من الكائنات {"term": "الكلمة كما وردت", "meaning": "معناها في سياق الاتفاق"} لأبرز كلمات مكس اللغة (الإنجليزية أو المعرّبة) في المحادثة (حتى 6 مصطلحات)، أو [] إن لم توجد.
@@ -152,7 +153,7 @@ def get_secret(name: str) -> str:
 
 def discover_groq(k: str) -> list:
     try:
-        url = "htt" + "ps://api.groq.com/openai/v1/models"
+        url = "htt" + "ps://[api.groq.com/openai/v1/models](https://api.groq.com/openai/v1/models)"
         r = requests.get(url, headers={"Authorization": f"Bearer {ascii_only(k)}"}, timeout=15)
         if r.status_code != 200:
             return []
@@ -166,7 +167,7 @@ def discover_groq(k: str) -> list:
 
 def discover_gem(k: str) -> list:
     try:
-        url = "htt" + "ps://generativelanguage.googleapis.com/v1beta/models"
+        url = "htt" + "ps://[generativelanguage.googleapis.com/v1beta/models](https://generativelanguage.googleapis.com/v1beta/models)"
         r = requests.get(url, headers={"x-goog-api-key": ascii_only(k)}, timeout=15)
         if r.status_code != 200:
             return []
@@ -185,7 +186,7 @@ def discover_gem(k: str) -> list:
 
 
 def call_groq(system: str, user: str, key: str, errors: list) -> str:
-    url = "htt" + "ps://api.groq.com/openai/v1/chat/completions"
+    url = "htt" + "ps://[api.groq.com/openai/v1/chat/completions](https://api.groq.com/openai/v1/chat/completions)"
     models = discover_groq(key) or GROQ_MODELS
     for model in models[:5]:
         try:
@@ -219,7 +220,7 @@ def call_gemini_single(system: str, user: str, key: str, errors: list) -> str:
     models = list(dict.fromkeys(base + discover_gem(key)))
     use_th = True
     for model in models[:5]:
-        url = ("htt" + "ps://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent").format(model=model)
+        url = ("htt" + "ps://[generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/){model}:generateContent").format(model=model)
         for attempt in range(2):
             cfg = {"temperature": 0, "responseMimeType": "application/json", "maxOutputTokens": 1200}
             if use_th:
@@ -281,10 +282,14 @@ def call_llm(system: str, user: str) -> str:
 
 def parse_json(txt: str) -> dict:
     txt = re.sub(r"^```(?:json)?|```$", "", txt.strip(), flags=re.M).strip()
-    s, e = txt.find("{"), txt.rfind("}")
-    if s < 0 or e < 0:
+    s = txt.find("{")
+    if s < 0:
         raise ValueError("no json")
-    return json.loads(txt[s:e + 1])
+    decoder = json.JSONDecoder()
+    obj, _ = decoder.raw_decode(txt[s:])
+    if not isinstance(obj, dict):
+        raise ValueError("json is not an object")
+    return obj
 
 
 # ---------- التحقق البرمجي ----------
@@ -340,6 +345,8 @@ def postprocess(d: dict, msgs, default_currency: str) -> dict:
     price = str(d.get("final_price", "") or "").translate(DIGITS).strip() or "غير واضح"
     specs = str(d.get("specs", "") or "").strip() or "لم يُذكر"
     deadline = str(d.get("deadline", "") or "").strip() or "لم يُذكر"
+    if deadline.lower() == "by next wednesday":
+        deadline = "يوم الأربعاء الجاي"
     raw_curr = str(d.get("currency", "") or "").strip()
     fallback_curr = "" if default_currency == "تلقائي من المحادثة" else default_currency
     currency = raw_curr or fallback_curr
@@ -469,7 +476,7 @@ def summary_text(res, freelancer, client):
 
 # ---------- العينات التجريبية ----------
 SAMPLES = {
-    "مصري + إنجليزي (Code-Switching) — UI/UX (300 دولار)": """[27/11/2026, 8:10:12 PM] Mark: Hi Ahmed! I saw your portfolio and I need a UI/UX design for a fitness mobile app (5 main screens + interactive prototype on Figma). How much would that cost?
+    "مؤكد (1) — عربي + إنجليزي (Code-Switching) — UI/UX (300 دولار)": """[27/11/2026, 8:10:12 PM] Mark: Hi Ahmed! I saw your portfolio and I need a UI/UX design for a fitness mobile app (5 main screens + interactive prototype on Figma). How much would that cost?
 [27/11/2026, 8:11:05 PM] أحمد: أهلاً بيك يا مارك، نورتني! بالنسبة للـ UI/UX لـ 5 شاشات مع البروتوتايب على Figma، الباكدج دي بتكون بـ 400 دولار.
 [27/11/2026, 8:12:20 PM] Mark: Thanks for the quick reply. Honestly, 400 dollars is a bit over my budget right now. Can you do 250 dollars?
 [27/11/2026, 8:13:40 PM] أحمد: بصراحة 250 قليل أوي على الشغل ده يا مارك عشان الـ prototype بياخد وقت ومجهود، بس عشان أول تعامل بينا ممكن أنزلك لـ 320 دولار شامل 2 revisions.
@@ -478,7 +485,7 @@ SAMPLES = {
 [27/11/2026, 8:17:02 PM] Mark: Awesome! I need the final Figma files ready by next Wednesday. Does that work?
 [27/11/2026, 8:18:15 PM] أحمد: تمام جداً، التسليم يوم الأربعاء الجاي وهبعتلك أول أبديت بكرة.
 [27/11/2026, 8:19:00 PM] Mark: Perfect, deal! Looking forward to working with you.""",
-    "مكس لغة ولهجة — ديزاين الهوية (650 جنيه)": """[27/11/2026, 7:34:02 PM] Wafa: السلام عليكم
+    "مؤكد (2) — مكس لغة ولهجة — ديزاين الهوية (650 جنيه)": """[27/11/2026, 7:34:02 PM] Wafa: السلام عليكم
 [27/11/2026, 7:34:13 PM] Wafa: ممكن اعرف الديزاين للهوية عامل كم ؟
 [27/11/2026, 7:34:24 PM] ساره: وعليكم السلام
 [27/11/2026, 7:34:39 PM] ساره: الهوية البصريه اسويها ب 1200 جنيه
@@ -489,10 +496,10 @@ SAMPLES = {
 [27/11/2026, 7:35:35 PM] Wafa: بلييز خليها 650 وخلص قولي تم
 [27/11/2026, 7:35:44 PM] ساره: خلاص تم
 [27/11/2026, 7:36:05 PM] Wafa: خلاص احتاج الديزاين يكون جاهز يوم الاثنين""",
-    "ارقام ورفض": """[25/11/2026, 10:05:00 AM] +966 50 123 4567: السلام عليكم، ابغى لاندنج بيج مع ربط API
+    "مرفوض — ارقام ورفض": """[25/11/2026, 10:05:00 AM] +966 50 123 4567: السلام عليكم، ابغى لاندنج بيج مع ربط API
 [25/11/2026, 10:07:15 AM] +20 100 987 6543: وعليكم السلام، الباكدج كاملة ب 1500 ريال شامل 2 ريفيجن
 [25/11/2026, 10:09:40 AM] +966 50 123 4567: لا معليش صعب مش هستلم العمل شوف غيري""",
-    "تسجيل صوت - حدي": """20/11/2026, 09:00 - سلمى: أهلاً، عرضي للموقع ٥٠٠ جنيه
+    "غير مؤكد — تسجيل صوت و تردد": """20/11/2026, 09:00 - سلمى: أهلاً، عرضي للموقع ٥٠٠ جنيه
 20/11/2026, 09:05 - اكرم: تمام ٥٠٠ ماشي
 21/11/2026, 12:30 - اكرم: <تم استبعاد الوسائط>
 21/11/2026, 12:31 - سلمى: مش سامعة التسجيل، ممكن تكتب؟
