@@ -23,7 +23,10 @@ MEDIA = re.compile(
     re.I,
 )
 MEDIA_LABEL = "[وسائط مستبعدة — قد تكون رسالة صوتية]"
-STATUSES = {"مؤكد", "مرفوض", "غير مؤكد", "غير واضح", "لا يوجد اتفاق"}
+STATUSES = {"مؤكد", "غير مؤكد", "غير واضح", "مرفوض", "لا يوجد اتفاق"}
+HESITATION = ("إن شاء الله", "ان شاء الله", "انشاءالله", "ان شالله", "إن شالله", "هشوف", "بشوف", "يمكن", "ربنا يسهل", "لو فضيت")
+REJECTION = ("لا معليش", "شوف غيري", "شوفي غيري", "مش هستلم", "مو مناسب", "مش مناسب", "ما يناسبني", "اعتذر", "لا شكرا", "مش موافق", "مو موافق", "no thanks", "not interested")
+DAYS_AR = {"sunday": "الأحد", "monday": "الاثنين", "tuesday": "الثلاثاء", "wednesday": "الأربعاء", "thursday": "الخميس", "friday": "الجمعة", "saturday": "السبت"}
 CURRENCIES = ["تلقائي من المحادثة", "جنيه مصري", "ريال سعودي", "ريال يمني", "درهم إماراتي", "دولار"]
 FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"]
 GROQ_MODELS = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
@@ -42,24 +45,22 @@ SYSTEM = """الدور: أنت خبير معالجة اللغات الطبيعي
 
 القيود:
 - لا تخترع معلومة، وتجاهل العروض المرفوضة أو المتجاوَزة.
-- إن رفض أحد الطرفين العرض أو أعلن عدم استلام/إتمام العمل (مثل: «مش هستلم العمل»، «شوف غيري»، «مرفوض»، «صرفنا نظر»): status = «مرفوض».
 - إن تعارض السعر ولم يُحسم، أو اعتمد الاتفاق على رسالة وسائط أو صوتية مستبعدة: status = «غير واضح».
 - إن غاب الموعد اكتب «لم يُذكر»، وكذلك المواصفات.
-- اكتب الموعد دائماً بالعربية الواضحة (مثال: «يوم الأربعاء الجاي» أو «يوم الاثنين» أو «الخميس»)، ولا تتركه إنجليزياً.
 - إن وردت عبارات تردد أو تعليق في اللهجة مثل «إن شاء الله»، «هشوف»، «بشوف»، «يمكن»، «ربنا يسهل»، «لو فضيت»: status = «غير مؤكد».
 - إن لم يوجد اتفاق على سعر ولا موعد أصلاً: status = «لا يوجد اتفاق» وكل القيم «لم يُذكر».
 - حوّل الأرقام في final_price إلى الإنجليزية (650 لا ٦٥٠)، لكن الاقتباسات (quote, price_quote, deadline_quote) تُنسخ حرفياً من نص الرسالة نفسها دون إضافة اسم المرسل.
 
-صيغة المخرج: كائن JSON واحد فقط دون أي نص قبله أو بعده ودون علامات ```، بهذه المفاتيح:
+صيغة المخرج: JSON فقط دون أي نص آخر ودون علامات ```، بهذه المفاتيح:
 final_price: رقم بالإنجليزية فقط مثل "650" أو «غير واضح» أو «لم يُذكر».
 currency: العملة كما وردت في المحادثة (جنيه، ريال، دولار...) أو "" إن لم تُذكر.
 specs: المواصفات المتفق عليها بالعربية الواضحة مع الحفاظ على المصطلحات الفنية المهمة.
-deadline: الموعد بالعربية كما ورد أو «لم يُذكر» أو «غير واضح».
-status: واحدة فقط من: مؤكد، مرفوض، غير مؤكد، غير واضح، لا يوجد اتفاق.
+deadline: الموعد كما ورد أو «لم يُذكر» أو «غير واضح».
+status: واحدة فقط من: مؤكد، غير مؤكد، غير واضح، لا يوجد اتفاق.
 dialect: اللهجة أو اللهجات المكتشفة في المحادثة (مثل: "يمنية مع مفردات مصرية" أو "مصرية وإنجليزية").
 code_switching: قائمة من الكائنات {"term": "الكلمة كما وردت", "meaning": "معناها في سياق الاتفاق"} لأبرز كلمات مكس اللغة (الإنجليزية أو المعرّبة) في المحادثة (حتى 6 مصطلحات)، أو [] إن لم توجد.
 dialect_note: جملة قصيرة تشرح دلالة ألفاظ الالتزام أو التفاوض في اللهجة (مثلاً: عبارة «خلاص تم» تفيد القبول النهائي القاطع، و«خليها ايزي» تفيد طلب تخفيض السعر).
-quote: الجملة الحاسمة للموافقة أو الرفض منسوخة حرفياً من رسالة واحدة (بدون اسم المرسل). quote_id: رقم تلك الرسالة.
+quote: الجملة الحاسمة للموافقة منسوخة حرفياً من رسالة واحدة (بدون اسم المرسل). quote_id: رقم تلك الرسالة.
 price_quote: الجملة الحرفية التي ذُكر فيها السعر النهائي رقماً (مهم جداً إذا كانت quote لا تحتوي على الرقم). price_id: رقم تلك الرسالة (أو 0).
 deadline_quote: الجملة الحرفية للموعد إن كانت في رسالة مختلفة عن quote، وإلا "". deadline_id: رقم تلك الرسالة (أو 0).
 price_history: قائمة {"price": "...", "id": رقم الرسالة} لكل الأسعار المطروحة/المقبولة بترتيبها الزمني."""
@@ -73,13 +74,34 @@ def ascii_only(s: str) -> str:
     return re.sub(r"[^\x21-\x7e]", "", s or "")
 
 
-# ---------- التنظيف والتقسيم واستخراج الأطراف ----------
+
 def norm_ar(s: str) -> str:
     s = (s or "").translate(DIGITS)
     s = re.sub(r"[\u064B-\u065F\u0670\u0640]", "", s)
     s = re.sub("[أإآٱ]", "ا", s).replace("ى", "ي").replace("ة", "ه")
     s = re.sub(r"[^\w]+", " ", s.lower())
     return re.sub(r"\s+", " ", s).strip()
+
+def has_phrase(norm_text: str, phrases) -> bool:
+    padded = f" {norm_text} "
+    return any(f" {norm_ar(p)} " in padded for p in phrases)
+
+
+def ar_deadline(s: str) -> str:
+    """يحوّل الموعد الإنجليزي إلى عربي (by next Wednesday ← يوم الأربعاء القادم)."""
+    if not re.search(r"[A-Za-z]", s or ""):
+        return s
+    low = s.lower()
+    for en, ar in DAYS_AR.items():
+        if en in low:
+            return f"يوم {ar} القادم" if "next" in low else f"يوم {ar}"
+    if "tomorrow" in low:
+        return "غدًا"
+    if "today" in low or "tonight" in low:
+        return "اليوم"
+    if "next week" in low:
+        return "الأسبوع القادم"
+    return s
 
 
 def _add(msgs, date, time_str, sender, text):
@@ -153,7 +175,7 @@ def get_secret(name: str) -> str:
 
 def discover_groq(k: str) -> list:
     try:
-        url = "[https://api.groq.com/openai/v1/models](https://api.groq.com/openai/v1/models)"
+        url = "htt" + "ps://api.groq.com/openai/v1/models"
         r = requests.get(url, headers={"Authorization": f"Bearer {ascii_only(k)}"}, timeout=15)
         if r.status_code != 200:
             return []
@@ -167,7 +189,7 @@ def discover_groq(k: str) -> list:
 
 def discover_gem(k: str) -> list:
     try:
-        url = "[https://generativelanguage.googleapis.com/v1beta/models](https://generativelanguage.googleapis.com/v1beta/models)"
+        url = "htt" + "ps://generativelanguage.googleapis.com/v1beta/models"
         r = requests.get(url, headers={"x-goog-api-key": ascii_only(k)}, timeout=15)
         if r.status_code != 200:
             return []
@@ -186,7 +208,7 @@ def discover_gem(k: str) -> list:
 
 
 def call_groq(system: str, user: str, key: str, errors: list) -> str:
-    url = "[https://api.groq.com/openai/v1/chat/completions](https://api.groq.com/openai/v1/chat/completions)"
+    url = "htt" + "ps://api.groq.com/openai/v1/chat/completions"
     models = discover_groq(key) or GROQ_MODELS
     for model in models[:5]:
         try:
@@ -220,7 +242,7 @@ def call_gemini_single(system: str, user: str, key: str, errors: list) -> str:
     models = list(dict.fromkeys(base + discover_gem(key)))
     use_th = True
     for model in models[:5]:
-        url = f"[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/){model}:generateContent"
+        url = ("htt" + "ps://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent").format(model=model)
         for attempt in range(2):
             cfg = {"temperature": 0, "responseMimeType": "application/json", "maxOutputTokens": 1200}
             if use_th:
@@ -282,14 +304,15 @@ def call_llm(system: str, user: str) -> str:
 
 def parse_json(txt: str) -> dict:
     txt = re.sub(r"^```(?:json)?|```$", "", txt.strip(), flags=re.M).strip()
-    s = txt.find("{")
-    if s < 0:
-        raise ValueError("no json")
-    decoder = json.JSONDecoder()
-    obj, _ = decoder.raw_decode(txt[s:])
-    if not isinstance(obj, dict):
-        raise ValueError("json is not an object")
-    return obj
+    dec = json.JSONDecoder()
+    for m in re.finditer(r"\{", txt):
+        try:
+            obj, _ = dec.raw_decode(txt[m.start():])
+        except ValueError:
+            continue
+        if isinstance(obj, dict) and ("status" in obj or "final_price" in obj):
+            return obj
+    raise ValueError("no json")
 
 
 # ---------- التحقق البرمجي ----------
@@ -344,9 +367,7 @@ def postprocess(d: dict, msgs, default_currency: str) -> dict:
         status = "غير واضح"
     price = str(d.get("final_price", "") or "").translate(DIGITS).strip() or "غير واضح"
     specs = str(d.get("specs", "") or "").strip() or "لم يُذكر"
-    deadline = str(d.get("deadline", "") or "").strip() or "لم يُذكر"
-    if deadline.lower() == "by next wednesday":
-        deadline = "يوم الأربعاء الجاي"
+    deadline = ar_deadline(str(d.get("deadline", "") or "").strip() or "لم يُذكر")
     raw_curr = str(d.get("currency", "") or "").strip()
     fallback_curr = "" if default_currency == "تلقائي من المحادثة" else default_currency
     currency = raw_curr or fallback_curr
@@ -361,32 +382,42 @@ def postprocess(d: dict, msgs, default_currency: str) -> dict:
                 "meaning": str(item.get("meaning", "")).strip(),
             })
 
+    last = next((m for m in reversed(msgs) if not m["media"]), None)
+    if status in ("لا يوجد اتفاق", "غير واضح") and last and has_phrase(last["norm"], REJECTION):
+        status = "مرفوض"
+
     none = {"لم يُذكر", ""}
-    if price in none and deadline in none and specs in none:
+    if status != "مرفوض" and price in none and deadline in none and specs in none:
         status = "لا يوجد اتفاق"
 
-    refusal_words = ("مش هستلم", "شوف غيري", "مرفوض", "رفض", "مش هكمل", "صرفنا نظر")
     evidence, history = [], []
     if status != "لا يوجد اتفاق":
         main = find_quote(d.get("quote"), msgs, to_int(d.get("quote_id")))
         if not main:
-            for m in reversed(msgs):
-                if not m["media"] and any(w in m["norm"] for w in refusal_words):
-                    main = m
-                    status = "مرفوض"
-                    break
-        if not main:
-            for m in reversed(msgs):
-                if not m["media"] and any(w in m["norm"] for w in ("اتفقنا", "خلاص تم", "موافق", "تم", "تمام")):
-                    main = m
-                    break
+            if status == "مرفوض":
+                main = last
+            else:
+                for m in reversed(msgs):
+                    if not m["media"] and any(w in m["norm"] for w in ("اتفقنا", "خلاص تم", "موافق", "تم", "تمام")):
+                        main = m
+                        break
         if main:
-            evidence.append(("الجملة الحاسمة", main))
-            if any(w in main["norm"] for w in refusal_words):
-                status = "مرفوض"
+            evidence.append(("جملة الرفض" if status == "مرفوض" else "الجملة الحاسمة", main))
         else:
             warnings.append("الاقتباس الذي أرجعه النموذج لم يُطابق نص المحادثة حرفياً، فلم نعرضه كدليل واعتبرنا الاتفاق «غير واضح».")
             status = "غير واضح"
+
+        if status == "مرفوض" and not re.search(r"\d", price):
+            offer = next((m for m in reversed(msgs)
+                          if not m["media"] and (not main or m["id"] != main["id"])
+                          and re.search(r"\d{2,}", m["text"].translate(DIGITS))), None)
+            if offer:
+                nums = re.findall(r"\d{1,3}(?:,\d{3})+|\d{2,}", offer["text"].translate(DIGITS))
+                if nums:
+                    price = nums[0].replace(",", "")
+                    cm = re.search(r"(ريال|جنيه|دولار|درهم|دينار)", offer["text"])
+                    if cm and not currency:
+                        currency = cm.group(1)
 
         if re.search(r"\d", price) and (not main or not price_in(price, [main["text"]])):
             pm = find_quote(d.get("price_quote"), msgs, to_int(d.get("price_id"))) if d.get("price_quote") else None
@@ -395,7 +426,7 @@ def postprocess(d: dict, msgs, default_currency: str) -> dict:
                 cs = [m for m in msgs if not m["media"] and m["id"] <= lim and price_in(price, [m["text"]])]
                 pm = cs[-1] if cs else None
             if pm and (not main or pm["id"] != main["id"]):
-                evidence.insert(0, ("دليل السعر", pm))
+                evidence.insert(0, ("العرض المرفوض" if status == "مرفوض" else "دليل السعر", pm))
 
         if d.get("deadline_quote"):
             dm = find_quote(d.get("deadline_quote"), msgs, to_int(d.get("deadline_id")))
@@ -417,7 +448,12 @@ def postprocess(d: dict, msgs, default_currency: str) -> dict:
 
         if status == "غير واضح" and main and re.search(r"\d", price):
             warnings = [w for w in warnings if "لم يُطابق نص المحادثة حرفياً" not in w]
-            status = "مرفوض" if any(w in main["norm"] for w in refusal_words) else "مؤكد"
+            status = "مؤكد"
+
+    if status == "مؤكد":
+        txt = " ".join([m["norm"] for _, m in evidence] + [norm_ar(deadline)])
+        if has_phrase(txt, HESITATION):
+            status = "غير مؤكد"
 
     media_n = sum(1 for m in msgs if m["media"])
     if media_n:
@@ -473,7 +509,7 @@ def summary_text(res, freelancer, client):
 
 # ---------- العينات التجريبية ----------
 SAMPLES = {
-    "مؤكد (1) — عربي + إنجليزي (Code-Switching) — UI/UX (300 دولار)": """[27/11/2026, 8:10:12 PM] Mark: Hi Ahmed! I saw your portfolio and I need a UI/UX design for a fitness mobile app (5 main screens + interactive prototype on Figma). How much would that cost?
+    "مصري + إنجليزي (Code-Switching) — UI/UX (300 دولار)": """[27/11/2026, 8:10:12 PM] Mark: Hi Ahmed! I saw your portfolio and I need a UI/UX design for a fitness mobile app (5 main screens + interactive prototype on Figma). How much would that cost?
 [27/11/2026, 8:11:05 PM] أحمد: أهلاً بيك يا مارك، نورتني! بالنسبة للـ UI/UX لـ 5 شاشات مع البروتوتايب على Figma، الباكدج دي بتكون بـ 400 دولار.
 [27/11/2026, 8:12:20 PM] Mark: Thanks for the quick reply. Honestly, 400 dollars is a bit over my budget right now. Can you do 250 dollars?
 [27/11/2026, 8:13:40 PM] أحمد: بصراحة 250 قليل أوي على الشغل ده يا مارك عشان الـ prototype بياخد وقت ومجهود، بس عشان أول تعامل بينا ممكن أنزلك لـ 320 دولار شامل 2 revisions.
@@ -482,7 +518,7 @@ SAMPLES = {
 [27/11/2026, 8:17:02 PM] Mark: Awesome! I need the final Figma files ready by next Wednesday. Does that work?
 [27/11/2026, 8:18:15 PM] أحمد: تمام جداً، التسليم يوم الأربعاء الجاي وهبعتلك أول أبديت بكرة.
 [27/11/2026, 8:19:00 PM] Mark: Perfect, deal! Looking forward to working with you.""",
-    "مؤكد (2) — مكس لغة ولهجة — ديزاين الهوية (650 جنيه)": """[27/11/2026, 7:34:02 PM] Wafa: السلام عليكم
+    "مكس لغة ولهجة — ديزاين الهوية (650 جنيه)": """[27/11/2026, 7:34:02 PM] Wafa: السلام عليكم
 [27/11/2026, 7:34:13 PM] Wafa: ممكن اعرف الديزاين للهوية عامل كم ؟
 [27/11/2026, 7:34:24 PM] ساره: وعليكم السلام
 [27/11/2026, 7:34:39 PM] ساره: الهوية البصريه اسويها ب 1200 جنيه
@@ -493,10 +529,10 @@ SAMPLES = {
 [27/11/2026, 7:35:35 PM] Wafa: بلييز خليها 650 وخلص قولي تم
 [27/11/2026, 7:35:44 PM] ساره: خلاص تم
 [27/11/2026, 7:36:05 PM] Wafa: خلاص احتاج الديزاين يكون جاهز يوم الاثنين""",
-    "مرفوض — ارقام ورفض": """[25/11/2026, 10:05:00 AM] +966 50 123 4567: السلام عليكم، ابغى لاندنج بيج مع ربط API
+    "ارقام ورفض": """[25/11/2026, 10:05:00 AM] +966 50 123 4567: السلام عليكم، ابغى لاندنج بيج مع ربط API
 [25/11/2026, 10:07:15 AM] +20 100 987 6543: وعليكم السلام، الباكدج كاملة ب 1500 ريال شامل 2 ريفيجن
 [25/11/2026, 10:09:40 AM] +966 50 123 4567: لا معليش صعب مش هستلم العمل شوف غيري""",
-    "غير مؤكد — تسجيل صوت و تردد": """20/11/2026, 09:00 - سلمى: أهلاً، عرضي للموقع ٥٠٠ جنيه
+    "تسجيل صوت - حدي": """20/11/2026, 09:00 - سلمى: أهلاً، عرضي للموقع ٥٠٠ جنيه
 20/11/2026, 09:05 - اكرم: تمام ٥٠٠ ماشي
 21/11/2026, 12:30 - اكرم: <تم استبعاد الوسائط>
 21/11/2026, 12:31 - سلمى: مش سامعة التسجيل، ممكن تكتب؟
@@ -517,7 +553,7 @@ def render(res, freelancer, client):
     if res["status"] == "لا يوجد اتفاق":
         st.warning("لم نجد اتفاقاً في هذه المحادثة.")
     else:
-        icon = {"مؤكد": "✅", "مرفوض": "❌", "غير مؤكد": "⚠️", "غير واضح": "❓"}[res["status"]]
+        icon = {"مؤكد": "✅", "غير مؤكد": "⚠️", "غير واضح": "❓", "مرفوض": "❌"}.get(res["status"], "❓")
         with st.container(border=True):
             a, b = st.columns(2)
             a.markdown(f"**السعر النهائي**  \n### {res['price_label']}")
@@ -644,3 +680,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
