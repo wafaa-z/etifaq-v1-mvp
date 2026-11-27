@@ -303,11 +303,22 @@ def find_quote(quote, msgs, hint_id=None):
     for m in first + msgs:
         if not m["media"] and (q in m["norm"] or (len(m["norm"]) >= 4 and m["norm"] in q)):
             return m
-    if first and not first[0]["media"]:
-        qw = set(q.split())
-        mw = set(first[0]["norm"].split())
-        if qw and len(qw & mw) / len(qw) >= 0.6:
-            return first[0]
+    qw = q.split()
+    if qw:
+        best_m, best_score = None, 0.0
+        for m in first + msgs:
+            if m["media"]:
+                continue
+            mw = m["norm"].split()
+            if not mw:
+                continue
+            overlap = len(set(qw) & set(mw)) / len(set(qw))
+            bonus = 0.15 if hint_id and m["id"] == hint_id else 0.0
+            score = overlap + bonus
+            if score > best_score:
+                best_score, best_m = score, m
+        if best_m and best_score >= 0.65:
+            return best_m
     return None
 
 
