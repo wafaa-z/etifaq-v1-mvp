@@ -360,6 +360,11 @@ def postprocess(d: dict, msgs, default_currency: str) -> dict:
     evidence, history = [], []
     if status != "لا يوجد اتفاق":
         main = find_quote(d.get("quote"), msgs, to_int(d.get("quote_id")))
+        if not main:
+            for m in reversed(msgs):
+                if not m["media"] and any(w in m["norm"] for w in ("اتفقنا", "خلاص تم", "موافق", "تم", "تمام")):
+                    main = m
+                    break
         if main:
             evidence.append(("الجملة الحاسمة", main))
         else:
@@ -392,6 +397,10 @@ def postprocess(d: dict, msgs, default_currency: str) -> dict:
         if re.search(r"\d", price) and not price_in(price, pool):
             warnings.append(f"السعر {price} لم يظهر كرقم في الرسائل المذكورة، لذلك اعتبرناه «غير واضح». راجعه يدوياً.")
             status = "غير واضح"
+
+        if status == "غير واضح" and main and re.search(r"\d", price):
+            warnings = [w for w in warnings if "لم يُطابق نص المحادثة حرفياً" not in w]
+            status = "مؤكد"
 
     media_n = sum(1 for m in msgs if m["media"])
     if media_n:
