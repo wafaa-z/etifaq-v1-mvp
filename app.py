@@ -659,14 +659,14 @@ def main():
         freelancer = c1.text_input("اكتب اسم المستقل", value="") if p1_choice == "✍️ كتابة يدوية..." else p1_choice
 
         default_p2_idx = 0 if p1_choice != detected_senders[0] else 1
-        p2_choice = c2.selectbox("الطرف الثاني (اكرم)", detected_senders + ["✍️ كتابة يدوية..."], index=default_p2_idx)
-        client = c2.text_input("اكتب اسم اكرم", value="") if p2_choice == "✍️ كتابة يدوية..." else p2_choice
+        p2_choice = c2.selectbox("الطرف الثاني (العميل)", detected_senders + ["✍️ كتابة يدوية..."], index=default_p2_idx)
+        client = c2.text_input("اكتب اسم العميل", value="") if p2_choice == "✍️ كتابة يدوية..." else p2_choice
     elif len(detected_senders) == 1:
         freelancer = c1.text_input("الطرف الأول (المستقل)", value=detected_senders[0])
-        client = c2.text_input("الطرف الثاني (اكرم)", value="اكرم")
+        client = c2.text_input("الطرف الثاني (العميل)", value="العميل")
     else:
         freelancer = c1.text_input("الطرف الأول (المستقل)", value="المستقل")
-        client = c2.text_input("الطرف الثاني (اكرم)", value="اكرم")
+        client = c2.text_input("الطرف الثاني (العميل)", value="العميل")
 
     currency = c3.selectbox("العملة الافتراضية", CURRENCIES)
 
