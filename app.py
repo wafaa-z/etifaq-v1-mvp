@@ -629,10 +629,27 @@ def main():
         st.markdown("واتساب ← المحادثة ← تصدير المحادثة ← **بدون وسائط** ← استخرج ملف `.txt` وارفعيه هنا.")
 
     sample = st.selectbox("جرّبي محادثة تجريبية", ["محادثات تجريبيه تعال جرب"] + list(SAMPLES))
-    up = st.file_uploader("ارفع ملف المحادثة (txt)", type=["txt"])
-    pasted = st.text_area("أو الصق نص المحادثة", value=SAMPLES.get(sample, ""), height=200)
+        up = st.file_uploader("ارفع ملف المحادثة (txt)", type=["txt"])
 
-    raw_preview = read_upload(up) if up else pasted
+    # يملأ صندوق النص تلقائياً من الملف المرفوع أو من العينة المختارة
+    if up is not None:
+        sig = ("file", up.name, up.size)
+    elif sample in SAMPLES:
+        sig = ("sample", sample)
+    else:
+        sig = ("none",)
+    if st.session_state.get("_src_sig") != sig:
+        st.session_state["_src_sig"] = sig
+        if up is not None:
+            st.session_state["chat_text"] = read_upload(up)
+        elif sample in SAMPLES:
+            st.session_state["chat_text"] = SAMPLES[sample]
+        else:
+            st.session_state["chat_text"] = ""
+
+    pasted = st.text_area("نص المحادثة (يظهر هنا ما ترفعينه، ويمكنك تعديله أو لصق نص مكانه)", height=250, key="chat_text")
+
+    raw_preview = pasted
     detected_senders = extract_participants(parse_chat(raw_preview)) if raw_preview.strip() else []
 
     st.markdown("**أطراف المحادثة (تستخرج تلقائياً من الملف او يمكنك تعديلها يدوياً)**")
