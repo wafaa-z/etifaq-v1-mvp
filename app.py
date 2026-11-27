@@ -562,7 +562,7 @@ def main():
     raw_preview = read_upload(up) if up else pasted
     detected_senders = extract_participants(parse_chat(raw_preview)) if raw_preview.strip() else []
 
-    st.markdown("**أطراف المحادثة (تُستخرج تلقائياً من الملف أو تُعدّل يدوياً)**")
+    st.markdown("**أطراف المحادثة (تستخرج تلقائياً من الملف او يمكنك تعديلها يدوياً)**")
     c1, c2, c3 = st.columns(3)
     if len(detected_senders) >= 2:
         p1_choice = c1.selectbox("الطرف الأول (المستقل)", detected_senders + ["✍️ كتابة يدوية..."], index=1)
