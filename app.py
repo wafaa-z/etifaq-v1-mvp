@@ -555,7 +555,7 @@ def main():
     with st.expander("كيف أصدّر المحادثة من واتساب؟"):
         st.markdown("واتساب ← المحادثة ← تصدير المحادثة ← **بدون وسائط** ← استخرجي ملف `.txt` وارفعيه هنا.")
 
-    sample = st.selectbox("جرّبي محادثة تجريبية", ["— بدون —"] + list(SAMPLES))
+    sample = st.selectbox("جرّبي محادثة تجريبية", ["محادثات تجريبيه تعال جرب"] + list(SAMPLES))
     up = st.file_uploader("ارفع ملف المحادثة (txt)", type=["txt"])
     pasted = st.text_area("أو الصق نص المحادثة", value=SAMPLES.get(sample, ""), height=200)
 
