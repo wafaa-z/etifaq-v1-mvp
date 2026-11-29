@@ -1,2 +1,4 @@
 streamlit
 requests
+fpdf2
+uharfbuzz
