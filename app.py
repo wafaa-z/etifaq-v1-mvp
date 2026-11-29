@@ -1,7 +1,5 @@
 # -*- coding: utf-8 -*-
-"""اتفاق — موثق التزامات محادثات واتساب بالذكاء الاصطناعي العربي
-يدعم اللهجات العربية، مكس اللغة (Code-Switching)، واستخراج الأطراف تلقائياً."""
-import html as _html  # [جديد] لبطاقة التنزيل
+import html as _html
 import json
 import logging
 import os
@@ -11,20 +9,18 @@ import time
 import requests
 import streamlit as st
 
-try:  # [جديد] تصدير PDF؛ إن لم تكن المكتبة موجودة يستمر التطبيق ببطاقة HTML
+try:
     from fpdf import FPDF
 except Exception:
     FPDF = None
 
-FONT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Amiri-Regular.ttf")  # [جديد] ارفعي الخط بجانب هذا الملف
+FONT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Amiri-Regular.ttf")
 
 MIN_MSGS, MAX_MSGS = 2, 500
 DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
 BIDI = re.compile(r"[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff\u061c]")
 HDR = re.compile(
-    r"^\[?(\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4}),?\s+"
-    r"(\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AaPp]\.?[Mm]\.?|(?:ص|م)(?![\u0621-\u064A]))?)"  # [مصحّح] كانت فيه \vert{} بدل |
-    r"\]?\s*-?\s*(.*)$"
+    r"^\[?(\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4}),?\s+" r"(\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AaPp]\.?[Mm]\.?\vert{}(?:ص\vert{}م)(?![\u0621-\u064A]))?)" r"\]?\s*-?\s*(.*)$"
 )
 PLAIN = re.compile(r"^([^:\n]{1,45}):\s+(.+)$")
 MEDIA = re.compile(
@@ -37,7 +33,6 @@ STATUSES = {"مؤكد", "غير مؤكد", "غير واضح", "مرفوض", "ل�
 HESITATION = ("إن شاء الله", "ان شاء الله", "انشاءالله", "ان شالله", "إن شالله", "هشوف", "بشوف", "يمكن", "ربنا يسهل", "لو فضيت")
 REJECTION = ("لا معليش", "شوف غيري", "شوفي غيري", "مش هستلم", "مو مناسب", "مش مناسب", "ما يناسبني", "اعتذر", "لا شكرا", "مش موافق", "مو موافق", "no thanks", "not interested")
 DAYS_AR = {"sunday": "الأحد", "monday": "الاثنين", "tuesday": "الثلاثاء", "wednesday": "الأربعاء", "thursday": "الخميس", "friday": "الجمعة", "saturday": "السبت"}
-# [جديد] كلمات تدل على أن الموعد نسبي (مرتبط بتاريخ إرسال الرسالة)
 RELATIVE = ("الجاي", "القادم", "بكرة", "بكره", "غدا", "اليوم", "الاسبوع", "next", "tomorrow", "tonight", "this week") + tuple(DAYS_AR.values())
 CURRENCIES = ["تلقائي من المحادثة", "جنيه مصري", "ريال سعودي", "ريال يمني", "درهم إماراتي", "دولار"]
 FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"]
@@ -79,12 +74,11 @@ price_history: قائمة {"price": "...", "id": رقم الرسالة} لكل �
 
 
 class UserError(Exception):
-    """خطأ يُعرض للمستخدم كما هو."""
+    pass
 
 
 def ascii_only(s: str) -> str:
     return re.sub(r"[^\x21-\x7e]", "", s or "")
-
 
 
 def norm_ar(s: str) -> str:
@@ -94,13 +88,13 @@ def norm_ar(s: str) -> str:
     s = re.sub(r"[^\w]+", " ", s.lower())
     return re.sub(r"\s+", " ", s).strip()
 
+
 def has_phrase(norm_text: str, phrases) -> bool:
     padded = f" {norm_text} "
     return any(f" {norm_ar(p)} " in padded for p in phrases)
 
 
 def ar_deadline(s: str) -> str:
-    """يحوّل الموعد الإنجليزي إلى عربي (by next Wednesday ← يوم الأربعاء القادم)."""
     if not re.search(r"[A-Za-z]", s or ""):
         return s
     low = s.lower()
@@ -124,7 +118,6 @@ def _add(msgs, date, time_str, sender, text):
 
 
 def parse_chat(raw: str):
-    """يدعم تصدير أندرويد وآيفون (أسماء أو أرقام هواتف)؛ ثم صيغة «الاسم: الرسالة» بلا تاريخ."""
     msgs, cur = [], None
     for line in raw.splitlines():
         line = BIDI.sub("", line).replace("\u202f", " ").replace("\u00a0", " ")
@@ -156,7 +149,6 @@ def parse_chat(raw: str):
 
 
 def extract_participants(msgs) -> list:
-    """يستخرج أسماء أو أرقام أطراف المحادثة بالترتيب بدون تكرار."""
     seen = []
     for m in msgs:
         s = m.get("sender", "").strip()
@@ -165,7 +157,6 @@ def extract_participants(msgs) -> list:
     return seen
 
 
-# ---------- إدارة المفاتيح واستدعاء النماذج ----------
 def get_secret(name: str) -> str:
     v = os.environ.get(name)
     if v:
@@ -187,7 +178,7 @@ def get_secret(name: str) -> str:
 
 def discover_groq(k: str) -> list:
     try:
-        url = "htt" + "ps://api.groq.com/openai/v1/models"
+        url = "htt" + "ps://[api.groq.com/openai/v1/models](https://api.groq.com/openai/v1/models)"
         r = requests.get(url, headers={"Authorization": f"Bearer {ascii_only(k)}"}, timeout=15)
         if r.status_code != 200:
             return []
@@ -201,7 +192,7 @@ def discover_groq(k: str) -> list:
 
 def discover_gem(k: str) -> list:
     try:
-        url = "htt" + "ps://generativelanguage.googleapis.com/v1beta/models"
+        url = "htt" + "ps://[generativelanguage.googleapis.com/v1beta/models](https://generativelanguage.googleapis.com/v1beta/models)"
         r = requests.get(url, headers={"x-goog-api-key": ascii_only(k)}, timeout=15)
         if r.status_code != 200:
             return []
@@ -220,7 +211,7 @@ def discover_gem(k: str) -> list:
 
 
 def call_groq(system: str, user: str, key: str, errors: list) -> str:
-    url = "htt" + "ps://api.groq.com/openai/v1/chat/completions"
+    url = "htt" + "ps://[api.groq.com/openai/v1/chat/completions](https://api.groq.com/openai/v1/chat/completions)"
     models = discover_groq(key) or GROQ_MODELS
     for model in models[:5]:
         try:
@@ -254,7 +245,7 @@ def call_gemini_single(system: str, user: str, key: str, errors: list) -> str:
     models = list(dict.fromkeys(base + discover_gem(key)))
     use_th = True
     for model in models[:5]:
-        url = ("htt" + "ps://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent").format(model=model)
+        url = ("htt" + "ps://[generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/){model}:generateContent").format(model=model)
         for attempt in range(2):
             cfg = {"temperature": 0, "responseMimeType": "application/json", "maxOutputTokens": 1200}
             if use_th:
@@ -327,7 +318,6 @@ def parse_json(txt: str) -> dict:
     raise ValueError("no json")
 
 
-# ---------- التحقق البرمجي ----------
 def to_int(v):
     try:
         return int(v)
@@ -469,7 +459,6 @@ def postprocess(d: dict, msgs, default_currency: str) -> dict:
         if has_phrase(txt, HESITATION):
             status = "غير مؤكد"
 
-    # [جديد] تنبيه عندما يكون الموعد نسبياً (مثل: الأربعاء الجاي) لأنه مرتبط بتاريخ إرسال الرسالة
     raw_deadline = str(d.get("deadline", "") or "")
     if deadline not in ("لم يُذكر", "غير واضح", "") and has_phrase(norm_ar(f"{deadline} {raw_deadline}"), RELATIVE):
         warnings.append("الموعد نسبي (مرتبط بتاريخ إرسال الرسالة)؛ اتفقا كتابةً على التاريخ الفعلي.")
@@ -526,7 +515,6 @@ def summary_text(res, freelancer, client):
     return "\n".join(lines)
 
 
-# [جديد] بطاقة اتفاق قابلة للتنزيل: تُفتح في المتصفح ثم تُطبع أو تُحفظ PDF
 def card_html(res, freelancer, client) -> str:
     e = _html.escape
     ev = "".join(
@@ -548,9 +536,7 @@ def card_html(res, freelancer, client) -> str:
 </body></html>"""
 
 
-# [جديد] بطاقة PDF حقيقية بالعربية (تحتاج fpdf2 و uharfbuzz وملف الخط Amiri-Regular.ttf)
 def card_pdf(res, freelancer, client):
-    """تُرجع bytes لملف PDF، أو None إن تعذّر (مكتبة أو خط ناقص) فيُستخدم HTML بدلاً منه."""
     if FPDF is None or not os.path.exists(FONT_PATH):
         return None
     try:
@@ -582,7 +568,6 @@ def card_pdf(res, freelancer, client):
         return None
 
 
-# ---------- العينات التجريبية ----------
 SAMPLES = {
     "مصري + إنجليزي (Code-Switching) — UI/UX (300 دولار)": """[27/11/2026, 8:10:12 PM] Mark: Hi Ahmed! I saw your portfolio and I need a UI/UX design for a fitness mobile app (5 main screens + interactive prototype on Figma). How much would that cost?
 [27/11/2026, 8:11:05 PM] أحمد: أهلاً بيك يا مارك، نورتني! بالنسبة للـ UI/UX لـ 5 شاشات مع البروتوتايب على Figma، الباكدج دي بتكون بـ 400 دولار.
@@ -666,7 +651,6 @@ def render(res, freelancer, client):
         st.markdown("**انسخ الملخص الموثّق**")
         st.code(summary_text(res, freelancer, client), language=None)
 
-        # [جديد] زر تنزيل البطاقة: PDF إن أمكن، وإلا HTML
         pdf_bytes = card_pdf(res, freelancer, client)
         if pdf_bytes:
             st.download_button(
@@ -717,7 +701,6 @@ def main():
         with st.expander("🔑 مفتاح API (للتشغيل المحلي بدون Secrets)", expanded=True):
             st.text_input("الصق مفتاح Gemini أو Groq هنا", type="password", key="local_api_key")
 
-    # [جديد] دليل التصدير بخطوات أندرويد وآيفون
     with st.expander("كيف أصدّر المحادثة من واتساب؟"):
         st.markdown(
             "**أندرويد:** افتحي المحادثة ← ⋮ ← المزيد ← تصدير المحادثة ← **بدون وسائط**.\n\n"
@@ -728,7 +711,6 @@ def main():
     sample = st.selectbox("جرّبي محادثة تجريبية", ["محادثات تجريبيه تعال جرب"] + list(SAMPLES))
     up = st.file_uploader("ارفع ملف المحادثة (txt)", type=["txt"])
 
-    # يملأ صندوق النص تلقائياً من الملف المرفوع أو من العينة المختارة
     if up is not None:
         sig = ("file", up.name, up.size)
     elif sample in SAMPLES:
