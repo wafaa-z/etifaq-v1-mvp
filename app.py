@@ -700,6 +700,7 @@ def read_upload(up) -> str:
 
 def main():
     st.set_page_config(page_title="اتفاق — موثّق التفاوض العربي", page_icon="🤝")
+    st.caption(f"فحص PDF: المكتبة={'موجودة' if FPDF else 'غير موجودة'} | الخط={'موجود' if os.path.exists(FONT_PATH) else 'غير موجود'}")
     st.markdown(CSS + "<style>[data-testid='stImage'] img {border-radius: 16px;}</style>", unsafe_allow_html=True)
 
     _, col_logo, _ = st.columns([1, 2.6, 1])
