@@ -11,6 +11,13 @@ import time
 import requests
 import streamlit as st
 
+try:  # [جديد] تصدير PDF؛ إن لم تكن المكتبة موجودة يستمر التطبيق ببطاقة HTML
+    from fpdf import FPDF
+except Exception:
+    FPDF = None
+
+FONT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Amiri-Regular.ttf")  # [جديد] ارفعي الخط بجانب هذا الملف
+
 MIN_MSGS, MAX_MSGS = 2, 500
 DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
 BIDI = re.compile(r"[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff\u061c]")
@@ -541,6 +548,40 @@ def card_html(res, freelancer, client) -> str:
 </body></html>"""
 
 
+# [جديد] بطاقة PDF حقيقية بالعربية (تحتاج fpdf2 و uharfbuzz وملف الخط Amiri-Regular.ttf)
+def card_pdf(res, freelancer, client):
+    """تُرجع bytes لملف PDF، أو None إن تعذّر (مكتبة أو خط ناقص) فيُستخدم HTML بدلاً منه."""
+    if FPDF is None or not os.path.exists(FONT_PATH):
+        return None
+    try:
+        pdf = FPDF()
+        pdf.add_page()
+        pdf.add_font("Amiri", "", FONT_PATH)
+        pdf.set_text_shaping(True)
+        pdf.set_auto_page_break(True, 15)
+
+        def line(txt, size=13, gap=8):
+            txt = (txt or "").replace("↔", "-").replace("\u200f", "").strip() or "-"
+            pdf.set_font("Amiri", size=size)
+            pdf.multi_cell(0, gap, txt, align="R", new_x="LMARGIN", new_y="NEXT")
+
+        line(f"بطاقة اتفاق: {freelancer} - {client}", 18, 11)
+        line(f"السعر النهائي: {res['price_label']}")
+        line(f"المواصفات: {res['specs']}")
+        line(f"الموعد: {res['deadline']}")
+        line(f"الحالة: {res['status']}")
+        for label, m in res["evidence"]:
+            line(f"{label}: «{m['text']}»")
+            line(f"{m['sender']} - {m['date']} {m['time']}".strip(), 10, 6)
+        for w in res["warnings"]:
+            line(f"تنبيه: {w}", 11, 7)
+        line("أُنشئت آليًا بواسطة «اتفاق». راجعوا الأدلة قبل الاعتماد عليها.", 10, 6)
+        return bytes(pdf.output())
+    except Exception:
+        logging.exception("pdf export failed")
+        return None
+
+
 # ---------- العينات التجريبية ----------
 SAMPLES = {
     "مصري + إنجليزي (Code-Switching) — UI/UX (300 دولار)": """[27/11/2026, 8:10:12 PM] Mark: Hi Ahmed! I saw your portfolio and I need a UI/UX design for a fitness mobile app (5 main screens + interactive prototype on Figma). How much would that cost?
@@ -625,13 +666,22 @@ def render(res, freelancer, client):
         st.markdown("**انسخ الملخص الموثّق**")
         st.code(summary_text(res, freelancer, client), language=None)
 
-        # [جديد] زر تنزيل البطاقة النهائية
-        st.download_button(
-            "⬇️ تنزيل البطاقة (افتحها ثم اطبع أو احفظ PDF)",
-            card_html(res, freelancer, client),
-            file_name="ittifaq-card.html",
-            mime="text/html",
-        )
+        # [جديد] زر تنزيل البطاقة: PDF إن أمكن، وإلا HTML
+        pdf_bytes = card_pdf(res, freelancer, client)
+        if pdf_bytes:
+            st.download_button(
+                "⬇️ تنزيل البطاقة PDF",
+                pdf_bytes,
+                file_name="ittifaq-card.pdf",
+                mime="application/pdf",
+            )
+        else:
+            st.download_button(
+                "⬇️ تنزيل البطاقة (افتحها ثم اطبع أو احفظ PDF)",
+                card_html(res, freelancer, client),
+                file_name="ittifaq-card.html",
+                mime="text/html",
+            )
 
     for w in res["warnings"]:
         st.warning(w)
