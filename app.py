@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """اتفاق — موثق التزامات محادثات واتساب بالذكاء الاصطناعي العربي
 يدعم اللهجات العربية، مكس اللغة (Code-Switching)، واستخراج الأطراف تلقائياً."""
+import html as _html  # [جديد] لبطاقة التنزيل
 import json
 import logging
 import os
@@ -14,7 +15,9 @@ MIN_MSGS, MAX_MSGS = 2, 500
 DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
 BIDI = re.compile(r"[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff\u061c]")
 HDR = re.compile(
-    r"^\[?(\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4}),?\s+" r"(\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AaPp]\.?[Mm]\.?\vert{}(?:ص\vert{}م)(?![\u0621-\u064A]))?)" r"\]?\s*-?\s*(.*)$"
+    r"^\[?(\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4}),?\s+"
+    r"(\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AaPp]\.?[Mm]\.?|(?:ص|م)(?![\u0621-\u064A]))?)"  # [مصحّح] كانت فيه \vert{} بدل |
+    r"\]?\s*-?\s*(.*)$"
 )
 PLAIN = re.compile(r"^([^:\n]{1,45}):\s+(.+)$")
 MEDIA = re.compile(
@@ -27,6 +30,8 @@ STATUSES = {"مؤكد", "غير مؤكد", "غير واضح", "مرفوض", "ل�
 HESITATION = ("إن شاء الله", "ان شاء الله", "انشاءالله", "ان شالله", "إن شالله", "هشوف", "بشوف", "يمكن", "ربنا يسهل", "لو فضيت")
 REJECTION = ("لا معليش", "شوف غيري", "شوفي غيري", "مش هستلم", "مو مناسب", "مش مناسب", "ما يناسبني", "اعتذر", "لا شكرا", "مش موافق", "مو موافق", "no thanks", "not interested")
 DAYS_AR = {"sunday": "الأحد", "monday": "الاثنين", "tuesday": "الثلاثاء", "wednesday": "الأربعاء", "thursday": "الخميس", "friday": "الجمعة", "saturday": "السبت"}
+# [جديد] كلمات تدل على أن الموعد نسبي (مرتبط بتاريخ إرسال الرسالة)
+RELATIVE = ("الجاي", "القادم", "بكرة", "بكره", "غدا", "اليوم", "الاسبوع", "next", "tomorrow", "tonight", "this week") + tuple(DAYS_AR.values())
 CURRENCIES = ["تلقائي من المحادثة", "جنيه مصري", "ريال سعودي", "ريال يمني", "درهم إماراتي", "دولار"]
 FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"]
 GROQ_MODELS = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
@@ -457,6 +462,11 @@ def postprocess(d: dict, msgs, default_currency: str) -> dict:
         if has_phrase(txt, HESITATION):
             status = "غير مؤكد"
 
+    # [جديد] تنبيه عندما يكون الموعد نسبياً (مثل: الأربعاء الجاي) لأنه مرتبط بتاريخ إرسال الرسالة
+    raw_deadline = str(d.get("deadline", "") or "")
+    if deadline not in ("لم يُذكر", "غير واضح", "") and has_phrase(norm_ar(f"{deadline} {raw_deadline}"), RELATIVE):
+        warnings.append("الموعد نسبي (مرتبط بتاريخ إرسال الرسالة)؛ اتفقا كتابةً على التاريخ الفعلي.")
+
     media_n = sum(1 for m in msgs if m["media"])
     if media_n:
         warnings.append(f"في المحادثة {media_n} رسالة وسائط أو صوتية مستبعدة لا يمكن قراءتها؛ قد يكون جزء من الاتفاق فيها.")
@@ -507,6 +517,28 @@ def summary_text(res, freelancer, client):
     for label, m in res["evidence"]:
         lines.append(f"{label}: «{m['text']}» ({m['sender']}، {m['date']} {m['time']})".strip())
     return "\n".join(lines)
+
+
+# [جديد] بطاقة اتفاق قابلة للتنزيل: تُفتح في المتصفح ثم تُطبع أو تُحفظ PDF
+def card_html(res, freelancer, client) -> str:
+    e = _html.escape
+    ev = "".join(
+        f"<p><b>{e(label)}:</b> «{e(m['text'])}»<br><small>{e(m['sender'])} · {e(m['date'])} {e(m['time'])}</small></p>"
+        for label, m in res["evidence"]
+    )
+    notes = "".join(f"<li>{e(w)}</li>" for w in res["warnings"])
+    notes_block = f"<h3>تنبيهات</h3><ul>{notes}</ul>" if notes else ""
+    return f"""<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><title>بطاقة اتفاق</title>
+<body style="font-family:Tahoma,Arial,sans-serif;max-width:640px;margin:24px auto;line-height:1.8">
+<h2>بطاقة اتفاق: {e(freelancer)} ↔ {e(client)}</h2>
+<p><b>السعر النهائي:</b> {e(res['price_label'])}</p>
+<p><b>المواصفات:</b> {e(res['specs'])}</p>
+<p><b>الموعد:</b> {e(res['deadline'])}</p>
+<p><b>الحالة:</b> {e(res['status'])}</p>
+{ev}
+{notes_block}
+<p><small>أُنشئت آليًا بواسطة «اتفاق». راجعوا الأدلة قبل الاعتماد عليها.</small></p>
+</body></html>"""
 
 
 # ---------- العينات التجريبية ----------
@@ -593,6 +625,14 @@ def render(res, freelancer, client):
         st.markdown("**انسخ الملخص الموثّق**")
         st.code(summary_text(res, freelancer, client), language=None)
 
+        # [جديد] زر تنزيل البطاقة النهائية
+        st.download_button(
+            "⬇️ تنزيل البطاقة (افتحها ثم اطبع أو احفظ PDF)",
+            card_html(res, freelancer, client),
+            file_name="ittifaq-card.html",
+            mime="text/html",
+        )
+
     for w in res["warnings"]:
         st.warning(w)
     st.caption(f"الأطراف: {freelancer} ↔ {client} · عدد الرسائل المقروءة: {res['n_msgs']}")
@@ -627,8 +667,13 @@ def main():
         with st.expander("🔑 مفتاح API (للتشغيل المحلي بدون Secrets)", expanded=True):
             st.text_input("الصق مفتاح Gemini أو Groq هنا", type="password", key="local_api_key")
 
+    # [جديد] دليل التصدير بخطوات أندرويد وآيفون
     with st.expander("كيف أصدّر المحادثة من واتساب؟"):
-        st.markdown("واتساب ← المحادثة ← تصدير المحادثة ← **بدون وسائط** ← استخرج ملف `.txt` وارفعيه هنا.")
+        st.markdown(
+            "**أندرويد:** افتحي المحادثة ← ⋮ ← المزيد ← تصدير المحادثة ← **بدون وسائط**.\n\n"
+            "**آيفون:** افتحي المحادثة ← اضغطي اسم الشخص بالأعلى ← تصدير المحادثة ← **بدون وسائط**.\n\n"
+            "ثم ارفعي ملف `.txt` هنا، أو الصقي النص مباشرة في الخانة بالأسفل."
+        )
 
     sample = st.selectbox("جرّبي محادثة تجريبية", ["محادثات تجريبيه تعال جرب"] + list(SAMPLES))
     up = st.file_uploader("ارفع ملف المحادثة (txt)", type=["txt"])
@@ -698,4 +743,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
