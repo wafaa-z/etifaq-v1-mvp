@@ -38,6 +38,9 @@ HESITATION = ("إن شاء الله", "ان شاء الله", "انشاءالل�
 REJECTION = ("لا معليش", "شوف غيري", "شوفي غيري", "مش هستلم", "مو مناسب", "مش مناسب", "ما يناسبني", "اعتذر", "لا شكرا", "مش موافق", "مو موافق", "no thanks", "not interested")
 DAYS_AR = {"sunday": "الأحد", "monday": "الاثنين", "tuesday": "الثلاثاء", "wednesday": "الأربعاء", "thursday": "الخميس", "friday": "الجمعة", "saturday": "السبت"}
 # [جديد] كلمات تدل على أن الموعد نسبي (مرتبط بتاريخ إرسال الرسالة)
+# [إصلاح] التقاط الموعد برمجياً إن أرجعه النموذج «لم يُذكر» رغم وجوده في المحادثة
+DEADLINE_DAY = re.compile(r"(?:يوم\s+)?(?:ال(?:سبت|احد|اثنين|ثلاثاء|اربعاء|خميس|جمعه)|بكره|غدا)")
+DELIVERY = ("جاهز", "تسليم", "ديدلاين", "deadline", "استلام", "ready", "deliver")
 RELATIVE = ("الجاي", "القادم", "بكرة", "بكره", "غدا", "اليوم", "الاسبوع", "next", "tomorrow", "tonight", "this week") + tuple(DAYS_AR.values())
 CURRENCIES = ["تلقائي من المحادثة", "جنيه مصري", "ريال سعودي", "ريال يمني", "درهم إماراتي", "دولار"]
 FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"]
@@ -448,6 +451,20 @@ def postprocess(d: dict, msgs, default_currency: str) -> dict:
                 evidence.append(("دليل الموعد", dm))
             elif not dm:
                 warnings.append("اقتباس الموعد لم يُطابق نص المحادثة، راجع الموعد يدوياً.")
+
+        if status != "مرفوض" and deadline in ("لم يُذكر", "غير واضح", "") and evidence:
+            lo = min(m["id"] for _, m in evidence)
+            for m in reversed([x for x in msgs if x["id"] >= lo and not x["media"]]):
+                mm = DEADLINE_DAY.search(m["norm"])
+                if mm and any(w in m["norm"] for w in DELIVERY):
+                    core = mm.group(0).replace("يوم", "").strip()
+                    core = {"الاحد": "الأحد", "الاربعاء": "الأربعاء", "الجمعه": "الجمعة", "بكره": "بكرة", "غدا": "غدًا"}.get(core, core)
+                    deadline = core if core in ("بكرة", "غدًا") else "يوم " + core
+                    if all(m["id"] != em["id"] for _, em in evidence):
+                        evidence.append(("دليل الموعد", m))
+                    if m["id"] == msgs[-1]["id"]:
+                        warnings.append("الموعد ورد في آخر رسالة ولم يرد عليه الطرف الآخر؛ راجعه معه.")
+                    break
 
         for h in d.get("price_history") or []:
             hid, hp = to_int((h or {}).get("id")), str((h or {}).get("price", "")).translate(DIGITS)
