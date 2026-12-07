@@ -699,7 +699,7 @@ def render(res, freelancer, client):
                     rows.append(
                         f'<div class="tag">{h(label)}</div>'
                         f'<div class="bub {side}">{text}'
-                        f'<div class="meta"><bdi>{h(m["sender"])}</bdi> · {h(m["date"])} {h(m["time"])}</div></div>'
+                        f'<div class="meta"><bdi>{h(m["sender"])}</bdi> · <span dir="ltr">{h(m["date"])} {h(m["time"])}</span></div></div>'
                     )
                 body = "".join(rows)
                 st.markdown(f'<div class="chat">{body}</div>', unsafe_allow_html=True)
