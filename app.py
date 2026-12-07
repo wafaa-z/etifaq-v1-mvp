@@ -617,64 +617,106 @@ SAMPLES = {
 }
 
 CSS = """<style>
+@import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap');
 html, body, [data-testid="stAppViewContainer"], .stMarkdown, [data-testid="stExpander"],
 .stTextInput, .stTextArea, .stSelectbox, .stAlert, [data-testid="stFileUploader"] {direction: rtl; text-align: right;}
-pre, code {direction: rtl; text-align: right; white-space: pre-wrap !important;}
+.stApp, .stApp p, .stApp label, .stApp h1, .stApp h2, .stApp h3, .stApp button, .stApp input, .stApp textarea {font-family: 'Tajawal', sans-serif;}
+pre, code {direction: rtl; text-align: right; white-space: pre-wrap !important; font-family: 'Tajawal', monospace !important;}
+#MainMenu, footer, header[data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stDecoration"] {display: none !important;}
+[data-testid="stFileUploaderDropzoneInstructions"] {display: none;}
+.block-container {max-width: 760px; padding-top: 1rem;}
+.grid {display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 8px 0 12px;}
+.card {background: #fff; border: 1px solid #E3EFE9; border-radius: 16px; padding: 14px 16px; box-shadow: 0 2px 10px rgba(27,127,92,.08);}
+.lbl {color: #5B7A6C; font-size: .85rem; margin-bottom: 4px;}
+.val {font-size: 1.5rem; font-weight: 800; color: #1A2B24; line-height: 1.5;}
+.badge {display: inline-block; padding: 4px 14px; border-radius: 999px; font-weight: 700; font-size: 1.05rem;}
+.ok {background: #E3F6EC; color: #14724F;}
+.maybe {background: #FFF4D6; color: #8A6100;}
+.no {background: #FDE7E7; color: #B42318;}
+.chip {display: inline-block; background: #F1F7F4; border: 1px solid #D6E8DF; border-radius: 999px; padding: 3px 12px; margin: 3px 0 3px 6px; font-size: .9rem;}
+.chat {display: flex; flex-direction: column; background: #ECE5DD; border-radius: 16px; padding: 12px; margin: 6px 0 12px;}
+.tag {font-size: .8rem; color: #5B7A6C; margin: 6px 4px 2px;}
+.bub {max-width: 85%; padding: 8px 12px; border-radius: 12px; margin: 2px 0 4px; line-height: 1.8; box-shadow: 0 1px 1px rgba(0,0,0,.08);}
+.me {background: #D9FDD3; align-self: flex-end;}
+.them {background: #fff; align-self: flex-start;}
+.meta {font-size: .75rem; color: #667781; margin-top: 2px;}
 </style>"""
+
+_ISO = re.compile(
+    r"\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4},?\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AaPp][Mm])?"
+    r"|\+?\d[\d \-]{6,}\d"
+)
+
+
+def iso(s) -> str:
+    """يعزل أرقام الهواتف والتواريخ داخل النص العربي حتى لا ينقلب ترتيبها."""
+    return _ISO.sub(lambda m: "\u2066" + m.group(0) + "\u2069", str(s or ""))
 
 
 def render(res, freelancer, client):
+    e = _html.escape
+
+    def h(s):
+        return e(str(s)).replace("\n", "<br>")
+
     st.divider()
     if res["status"] == "لا يوجد اتفاق":
         st.warning("لم نجد اتفاقاً في هذه المحادثة.")
     else:
         icon = {"مؤكد": "✅", "غير مؤكد": "⚠️", "غير واضح": "❓", "مرفوض": "❌"}.get(res["status"], "❓")
-        with st.container(border=True):
-            a, b = st.columns(2)
-            a.markdown(f"**السعر النهائي**  \n### {res['price_label']}")
-            b.markdown(f"**الموعد**  \n### {res['deadline']}")
-            c, d = st.columns(2)
-            c.markdown(f"**الحالة**  \n### {icon} {res['status']}")
-            d.markdown(f"**المواصفات**  \n{res['specs']}")
+        cls = {"مؤكد": "ok", "غير مؤكد": "maybe", "غير واضح": "maybe", "مرفوض": "no"}.get(res["status"], "maybe")
+        st.markdown(
+            '<div class="grid">'
+            f'<div class="card"><div class="lbl">السعر النهائي</div><div class="val">{h(res["price_label"])}</div></div>'
+            f'<div class="card"><div class="lbl">الموعد</div><div class="val">{h(res["deadline"])}</div></div>'
+            f'<div class="card"><div class="lbl">الحالة</div><div class="val"><span class="badge {cls}">{icon} {h(res["status"])}</span></div></div>'
+            '</div>'
+            f'<div class="card"><div class="lbl">المواصفات</div>{h(res["specs"])}</div>',
+            unsafe_allow_html=True,
+        )
 
         if res.get("dialect") or res.get("code_switching") or res.get("dialect_note"):
             with st.expander("🧠 تحليل اللهجة ومكس اللغة (Arabic NLP)", expanded=True):
+                parts = []
                 if res.get("dialect"):
-                    st.markdown(f"**اللهجة المكتشفة:** `{res['dialect']}`")
+                    parts.append(f'<div class="lbl">اللهجة المكتشفة</div><span class="badge ok">{h(res["dialect"])}</span>')
                 if res.get("dialect_note"):
-                    st.markdown(f"**دلالة التفاوض في اللهجة:** {res['dialect_note']}")
+                    parts.append(f'<p style="margin-top:10px">{h(res["dialect_note"])}</p>')
                 if res.get("code_switching"):
-                    st.markdown("**المصطلحات المدمجة (Code-Switching):**")
-                    cols = st.columns(min(3, len(res["code_switching"])))
-                    for idx, item in enumerate(res["code_switching"]):
-                        cols[idx % len(cols)].info(f"**{item['term']}** ← {item['meaning']}")
+                    chips = "".join(
+                        f'<span class="chip"><b>{h(i["term"])}</b> ← {h(i["meaning"])}</span>'
+                        for i in res["code_switching"]
+                    )
+                    parts.append(f'<div class="lbl" style="margin-top:8px">مكس اللغة (Code-Switching)</div>{chips}')
+                st.markdown("".join(parts), unsafe_allow_html=True)
 
         if res["evidence"]:
             with st.expander("📌 الدليل: الجمل الأصلية وتوقيتها", expanded=True):
+                rows = []
                 for label, m in res["evidence"]:
-                    st.markdown(f"**{label}**")
-                    st.info(m["text"])
-                    st.caption(f"{m['sender']} · {m['date']} {m['time']}")
+                    side = "me" if m["sender"] == freelancer else "them"
+                    text = h(m["text"])
+                    rows.append(
+                        f'<div class="tag">{h(label)}</div>'
+                        f'<div class="bub {side}">{text}'
+                        f'<div class="meta"><bdi>{h(m["sender"])}</bdi> · {h(m["date"])} {h(m["time"])}</div></div>'
+                    )
+                body = "".join(rows)
+                st.markdown(f'<div class="chat">{body}</div>', unsafe_allow_html=True)
 
         if len(res["history"]) > 1:
             with st.expander("📈 تطوّر السعر أثناء التفاوض"):
-                for h in res["history"]:
-                    m = h["msg"]
-                    st.markdown(f"**{h['price']}** — {m['sender']} · {m['date']} {m['time']}")
+                for hh in res["history"]:
+                    m = hh["msg"]
+                    st.markdown(f"**{hh['price']}** — {iso(m['sender'])} · {iso(m['date'] + ' ' + m['time'])}")
                     st.caption(m["text"])
 
         st.markdown("**انسخ الملخص الموثّق**")
-        st.code(summary_text(res, freelancer, client), language=None)
+        st.code(iso(summary_text(res, freelancer, client)), language=None)
 
-        # [جديد] زر تنزيل البطاقة: PDF إن أمكن، وإلا HTML
         pdf_bytes = card_pdf(res, freelancer, client)
         if pdf_bytes:
-            st.download_button(
-                "⬇️ تنزيل البطاقة PDF",
-                pdf_bytes,
-                file_name="ittifaq-card.pdf",
-                mime="application/pdf",
-            )
+            st.download_button("⬇️ تنزيل البطاقة PDF", pdf_bytes, file_name="ittifaq-card.pdf", mime="application/pdf")
         else:
             st.download_button(
                 "⬇️ تنزيل البطاقة (افتحها ثم اطبع أو احفظ PDF)",
@@ -685,7 +727,7 @@ def render(res, freelancer, client):
 
     for w in res["warnings"]:
         st.warning(w)
-    st.caption(f"الأطراف: {freelancer} ↔ {client} · عدد الرسائل المقروءة: {res['n_msgs']}")
+    st.caption(f"الأطراف: {iso(freelancer)} ↔ {iso(client)} · عدد الرسائل المقروءة: {res['n_msgs']}")
 
 
 def read_upload(up) -> str:
@@ -696,6 +738,11 @@ def read_upload(up) -> str:
         except UnicodeDecodeError:
             continue
     return data.decode("utf-8", errors="ignore")
+
+
+def load_sample(key):
+    st.session_state["chat_text"] = SAMPLES[key]
+    st.session_state.pop("res", None)
 
 
 def main():
@@ -725,24 +772,18 @@ def main():
             "ثم ارفعي ملف `.txt` هنا، أو الصقي النص مباشرة في الخانة بالأسفل."
         )
 
-    sample = st.selectbox("جرّبي محادثة تجريبية", ["محادثات تجريبيه تعال جرب"] + list(SAMPLES))
+    st.markdown("**جرّبي محادثة تجريبية بضغطة واحدة**")
+    labels = ["🇪🇬 مصري + إنجليزي", "🧩 هوية ومكس لغة", "❌ رفض", "🎙️ رسالة صوتية"]
+    row1, row2 = st.columns(2), st.columns(2)
+    for i, (col, label, key) in enumerate(zip(row1 + row2, labels, list(SAMPLES))):
+        col.button(label, on_click=load_sample, args=(key,), use_container_width=True, key=f"sample_btn_{i}")
     up = st.file_uploader("ارفع ملف المحادثة (txt)", type=["txt"])
 
-    # يملأ صندوق النص تلقائياً من الملف المرفوع أو من العينة المختارة
-    if up is not None:
-        sig = ("file", up.name, up.size)
-    elif sample in SAMPLES:
-        sig = ("sample", sample)
-    else:
-        sig = ("none",)
+    # يملأ صندوق النص تلقائياً من الملف المرفوع
+    sig = ("file", up.name, up.size) if up is not None else ("none",)
     if st.session_state.get("_src_sig") != sig:
         st.session_state["_src_sig"] = sig
-        if up is not None:
-            st.session_state["chat_text"] = read_upload(up)
-        elif sample in SAMPLES:
-            st.session_state["chat_text"] = SAMPLES[sample]
-        else:
-            st.session_state["chat_text"] = ""
+        st.session_state["chat_text"] = read_upload(up) if up is not None else ""
 
     pasted = st.text_area("نص المحادثة (يظهر هنا ما ترفعينه، ويمكنك تعديله أو لصق نص مكانه)", height=250, key="chat_text")
 
