@@ -744,14 +744,29 @@ def load_sample(key):
     st.session_state["chat_text"] = SAMPLES[key]
     st.session_state.pop("res", None)
 
+LOGO_SVG = """<svg width="100%" viewBox="0 0 380 306" style="max-width:300px;display:block;margin:0 auto" role="img"><title>شعار اتفاق</title>
+<rect x="40" y="14" width="300" height="272" rx="28" fill="#F1F7F4"/>
+<g transform="translate(110 36)">
+<rect x="0" y="0" width="100" height="76" rx="22" fill="#1B7F5C"/>
+<path d="M16 70L8 96L38 76Z" fill="#1B7F5C"/>
+<rect x="60" y="36" width="100" height="76" rx="22" fill="#E9B949"/>
+<path d="M142 106L152 132L120 110Z" fill="#E9B949"/>
+<rect x="16" y="18" width="40" height="7" rx="3.5" fill="#FFFFFF" opacity="0.85"/>
+<rect x="16" y="34" width="26" height="7" rx="3.5" fill="#FFFFFF" opacity="0.85"/>
+<rect x="76" y="88" width="60" height="7" rx="3.5" fill="#8A6100" opacity="0.55"/>
+<rect x="76" y="100" width="40" height="7" rx="3.5" fill="#8A6100" opacity="0.55"/>
+<circle cx="80" cy="56" r="21" fill="#FFFFFF" stroke="#F1F7F4" stroke-width="4"/>
+<path d="M69 57L77 65L92 47" fill="none" stroke="#1B7F5C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="190" y="228" text-anchor="middle" font-family="Tajawal, sans-serif" font-size="56" font-weight="800" fill="#14614A">اتفاق</text>
+<text x="190" y="266" text-anchor="middle" font-family="Tajawal, sans-serif" font-size="13" letter-spacing="5" fill="#5B7A6C">Etifaq</text>
+</svg>"""
 
 def main():
     st.set_page_config(page_title="اتفاق — موثّق التفاوض العربي", page_icon="🤝")
     st.markdown(CSS + "<style>[data-testid='stImage'] img {border-radius: 16px;}</style>", unsafe_allow_html=True)
 
-    _, col_logo, _ = st.columns([1, 2.6, 1])
-    with col_logo:
-        st.image("logo.png", use_container_width=True)
+    st.markdown(LOGO_SVG, unsafe_allow_html=True)
 
     st.markdown(
         "<p style='text-align:center; color:#555; margin-top:-8px;'>"
