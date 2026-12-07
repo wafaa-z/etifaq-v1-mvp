@@ -464,6 +464,15 @@ def postprocess(d: dict, msgs, default_currency: str) -> dict:
             warnings = [w for w in warnings if "لم يُطابق نص المحادثة حرفياً" not in w]
             status = "مؤكد"
 
+        # [إصلاح] «غير مؤكد» لا تصح إلا بوجود عبارة تردد فعلية. إن أرجعها النموذج دون أي عبارة تردد
+        # أو رفض أو وسائط مستبعدة بعد أول دليل، يقرر الكود «مؤكد» (الحسم للكود لا للنموذج).
+        if status == "غير مؤكد" and evidence and re.search(r"\d", price):
+            lo = min(m["id"] for _, m in evidence)
+            window = [m for m in msgs if m["id"] >= lo]
+            wtxt = " ".join([m["norm"] for m in window] + [norm_ar(deadline)])
+            if not any(m["media"] for m in window) and not has_phrase(wtxt, HESITATION) and not has_phrase(wtxt, REJECTION):
+                status = "مؤكد"
+
     if status == "مؤكد":
         txt = " ".join([m["norm"] for _, m in evidence] + [norm_ar(deadline)])
         if has_phrase(txt, HESITATION):
