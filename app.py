@@ -744,29 +744,23 @@ def load_sample(key):
     st.session_state["chat_text"] = SAMPLES[key]
     st.session_state.pop("res", None)
 
-LOGO_SVG = """<svg width="100%" viewBox="0 0 380 306" style="max-width:300px;display:block;margin:0 auto" role="img"><title>شعار اتفاق</title>
-<rect x="40" y="14" width="300" height="272" rx="28" fill="#F1F7F4"/>
-<g transform="translate(110 36)">
-<rect x="0" y="0" width="100" height="76" rx="22" fill="#1B7F5C"/>
-<path d="M16 70L8 96L38 76Z" fill="#1B7F5C"/>
-<rect x="60" y="36" width="100" height="76" rx="22" fill="#E9B949"/>
-<path d="M142 106L152 132L120 110Z" fill="#E9B949"/>
-<rect x="16" y="18" width="40" height="7" rx="3.5" fill="#FFFFFF" opacity="0.85"/>
-<rect x="16" y="34" width="26" height="7" rx="3.5" fill="#FFFFFF" opacity="0.85"/>
-<rect x="76" y="88" width="60" height="7" rx="3.5" fill="#8A6100" opacity="0.55"/>
-<rect x="76" y="100" width="40" height="7" rx="3.5" fill="#8A6100" opacity="0.55"/>
-<circle cx="80" cy="56" r="21" fill="#FFFFFF" stroke="#F1F7F4" stroke-width="4"/>
-<path d="M69 57L77 65L92 47" fill="none" stroke="#1B7F5C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
-<text x="190" y="228" text-anchor="middle" font-family="Tajawal, sans-serif" font-size="56" font-weight="800" fill="#14614A">اتفاق</text>
-<text x="190" y="266" text-anchor="middle" font-family="Tajawal, sans-serif" font-size="13" letter-spacing="5" fill="#5B7A6C">Etifaq</text>
+LOGO_CSS = """<style>@keyframes pop{0%{transform:scale(0);opacity:0}70%{transform:scale(1.12);opacity:1}100%{transform:scale(1);opacity:1}}@keyframes draw{to{stroke-dashoffset:0}}@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}@keyframes fadeup{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}.lg-b1,.lg-b2,.lg-badge{transform-box:fill-box;transform-origin:center;opacity:0;animation:pop .6s cubic-bezier(.34,1.56,.64,1) forwards}.lg-b1{animation-delay:.1s}.lg-b2{animation-delay:.45s}.lg-badge{animation-delay:.9s}.lg-check{stroke-dasharray:50;stroke-dashoffset:50;animation:draw .5s ease-out 1.3s forwards}.lg-name{opacity:0;animation:fadeup .6s ease-out 1.1s forwards}.lg-icon{animation:floaty 3.5s ease-in-out 2.2s infinite}@media (prefers-reduced-motion:reduce){.lg-b1,.lg-b2,.lg-badge,.lg-name,.lg-icon,.lg-check{animation:none;opacity:1;stroke-dashoffset:0;transform:none}}</style>"""
+
+LOGO_SVG = """<svg width="100%" viewBox="0 0 380 270" style="max-width:300px;display:block;margin:0 auto" role="img"><title>شعار اتفاق</title>
+<g transform="translate(110 20)"><g class="lg-icon">
+<g class="lg-b1"><rect x="0" y="0" width="100" height="76" rx="22" fill="#1B7F5C"/><path d="M16 70L8 96L38 76Z" fill="#1B7F5C"/><rect x="16" y="18" width="40" height="7" rx="3.5" fill="#FFFFFF" opacity="0.85"/><rect x="16" y="34" width="26" height="7" rx="3.5" fill="#FFFFFF" opacity="0.85"/></g>
+<g class="lg-b2"><rect x="60" y="36" width="100" height="76" rx="22" fill="#E9B949"/><path d="M142 106L152 132L120 110Z" fill="#E9B949"/><rect x="76" y="88" width="60" height="7" rx="3.5" fill="#8A6100" opacity="0.55"/><rect x="76" y="100" width="40" height="7" rx="3.5" fill="#8A6100" opacity="0.55"/></g>
+<g class="lg-badge"><circle cx="80" cy="56" r="21" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="4"/><path class="lg-check" d="M69 57L77 65L92 47" fill="none" stroke="#1B7F5C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g>
+</g></g>
+<g class="lg-name"><text x="190" y="208" text-anchor="middle" font-family="Tajawal, sans-serif" font-size="56" font-weight="800" fill="#14614A">اتفاق</text><text x="190" y="246" text-anchor="middle" font-family="Tajawal, sans-serif" font-size="13" letter-spacing="5" fill="#5B7A6C">Etifaq</text></g>
 </svg>"""
+
 
 def main():
     st.set_page_config(page_title="اتفاق — موثّق التفاوض العربي", page_icon="🤝")
     st.markdown(CSS + "<style>[data-testid='stImage'] img {border-radius: 16px;}</style>", unsafe_allow_html=True)
 
-    st.markdown(LOGO_SVG, unsafe_allow_html=True)
+    st.markdown((LOGO_CSS + LOGO_SVG).replace("\n", ""), unsafe_allow_html=True)
 
     st.markdown(
         "<p style='text-align:center; color:#555; margin-top:-8px;'>"
